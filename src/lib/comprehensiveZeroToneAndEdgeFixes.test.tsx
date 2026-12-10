@@ -121,6 +121,24 @@ describe("comprehensiveZeroToneAndEdgeFixes: Zero-safe formatting and classifica
       expect(container.textContent).not.toContain("-0.00%");
       expect(container.textContent).toContain("横ばい推移");
     });
+
+    it("formats micro positive maxDrawdown below 0.005% as 0.00% instead of -0.00%", () => {
+      // Peak 1000.01 -> trough 1000.00 => maxDrawdown ~ 0.001% (< 0.005% rounding boundary)
+      const customSeries: PricePoint[] = [
+        { date: "2026-01-01", close: 1000, value: 1000 },
+        { date: "2026-01-02", close: 1000.01, value: 1000.01 },
+        { date: "2026-01-03", close: 1000.0, value: 1000.0 },
+      ];
+      const { container } = render(
+        createElement(RiskMetricsCard, {
+          customSeries,
+          benchmarkSeries: customSeries,
+        }),
+      );
+      expect(container.textContent).toContain("最大ドローダウン (MDD)");
+      expect(container.textContent).toContain("0.00%");
+      expect(container.textContent).not.toContain("-0.00%");
+    });
   });
 
   describe("3. changeTone & formatSignedAmount P&L Rules", () => {

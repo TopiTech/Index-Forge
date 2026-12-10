@@ -2125,6 +2125,24 @@ export function formatMarketCapDisplay(marketCap: number, market: string): strin
  * a PER for a loss-making company. Only an absent or non-numeric field falls
  * back to the baseline.
  */
+const VALID_STOCK_MARKETS: ReadonlySet<string> = new Set<StockMarket>([
+  "PRIME",
+  "STANDARD",
+  "GROWTH",
+  "ETF",
+  "REIT",
+  "PRO",
+  "US",
+  "INDEX",
+  "FX",
+  "COMMODITY",
+  "CRYPTO",
+]);
+
+function isStockMarket(value: unknown): value is StockMarket {
+  return typeof value === "string" && VALID_STOCK_MARKETS.has(value);
+}
+
 export function sanitizeStockFundamentals(
   raw: Record<string, unknown>,
   baseline: StockQuoteFundamentals,
@@ -2147,10 +2165,7 @@ export function sanitizeStockFundamentals(
   const readMarket = (
     value: unknown,
     fallback: StockQuoteFundamentals["market"],
-  ): StockQuoteFundamentals["market"] =>
-    value === "PRIME" || value === "STANDARD" || value === "GROWTH" || value === "US"
-      ? value
-      : fallback;
+  ): StockQuoteFundamentals["market"] => (isStockMarket(value) ? value : fallback);
 
   const rawSparkline = Array.isArray(raw.sparkline) ? raw.sparkline : null;
   const sparkline =

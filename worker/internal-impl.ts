@@ -2666,6 +2666,13 @@ export async function releaseWorkerResponse(res: Response | null | undefined): P
   }
 }
 
+/** Whether a symbol represents a non-JPY FX pair priced with 4-decimal pip precision. */
+function isSubTenFxSymbol(symbol: string): boolean {
+  const upper = symbol.trim().toUpperCase();
+  const isFx = upper.endsWith("=X") || upper.startsWith("FX_") || upper.startsWith("FX:");
+  return isFx && !upper.includes("JPY");
+}
+
 // Yahoo Finance API fetcher
 export async function fetchYahooFinance(symbol: string, range = "1y"): Promise<PricePoint[]> {
   const encodedSymbol = encodeURIComponent(symbol);
@@ -2717,7 +2724,7 @@ export async function fetchYahooFinance(symbol: string, range = "1y"): Promise<P
         const dd = String(date.getUTCDate()).padStart(2, "0");
         const safeVol =
           typeof vol === "number" && Number.isFinite(vol) && vol >= 0 ? Math.round(vol) : undefined;
-        const decimals = close < 1 ? 4 : 2;
+        const decimals = isSubTenFxSymbol(symbol) || close < 1 ? 4 : 2;
         pointsByDate.set(`${yyyy}-${mm}-${dd}`, {
           close: Number(close.toFixed(decimals)),
           volume: safeVol,
@@ -8073,11 +8080,12 @@ export default {
             );
           }
 
+          const snapshotChangeDecimals = isSubTenFxSymbol(symbol) || latest.close < 1 ? 4 : 2;
           const snapshot = {
             symbol,
             label: benchInfo.label,
             current: latest.close,
-            change: prev ? Number((latest.close - prev.close).toFixed(2)) : 0,
+            change: prev ? Number((latest.close - prev.close).toFixed(snapshotChangeDecimals)) : 0,
             changePct: prev ? Number(((latest.close / prev.close - 1) * 100).toFixed(2)) : 0,
             updatedAt: new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" }),
             description: benchInfo.desc,

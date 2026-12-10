@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import worker from "../../worker/index";
 import { setAllowMemoryCacheInTest, clearMemoryCache } from "../../worker/internal";
 import { generateUpcomingEvents, UPCOMING_EVENTS } from "./marketDataService";
+import { formatStockPrice } from "./currency";
 import { createStubWorkerEnv } from "../test-helpers/env";
 import fs from "fs";
 import path from "path";
@@ -150,9 +151,10 @@ describe("Comprehensive Audit Session Verification", () => {
       );
     });
 
-    it("formats US stock prices with 2 decimal places", () => {
-      expect(stockDetailCode).toMatch(/minimumFractionDigits:\s*stock\.market === "US" \? 2 :/);
-      expect(stockDetailCode).toContain("maximumFractionDigits: 2");
+    it("formats US stock prices with 2 decimal places and non-JPY FX pairs with 4 decimal places", () => {
+      expect(formatStockPrice(229, "AAPL", { market: "US" })).toBe("$229.00");
+      expect(formatStockPrice(182.5, "NVDA", { market: "US" })).toBe("$182.50");
+      expect(formatStockPrice(1.0842, "EURUSD=X", { market: "FX" })).toBe("$1.0842");
     });
 
     it("supports keyboard arrow navigation across tabs in the WAI-ARIA tablist", () => {

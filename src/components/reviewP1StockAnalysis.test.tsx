@@ -8,7 +8,7 @@
  * P1-09: the watchlist check is confirmed by the add result, not optimistic.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { StockQuoteFundamentals } from "../lib/marketDataService";
 
 const { fetchScreenerStocks, getCachedStockFundamentals } = vi.hoisted(() => ({
@@ -178,5 +178,23 @@ describe("StockAnalysisPage review P1 fixes", () => {
     expect(detail).toBeDefined();
     fireEvent.click(detail as HTMLElement);
     expect(onOpenStockDetail).toHaveBeenCalledTimes(1);
+  });
+
+  it("excludes zero or negative PBR rows from the HIGH_DIVIDEND theme tab unless yield qualifies", async () => {
+    fetchScreenerStocks.mockResolvedValue([
+      { ...quote("1001", "ゼロPBR銘柄"), dividendYield: 1.0, pbr: 0 },
+      { ...quote("1002", "マイナスPBR銘柄"), dividendYield: 1.0, pbr: -0.5 },
+      { ...quote("1003", "低PBRバリュー銘柄"), dividendYield: 1.5, pbr: 0.85 },
+    ]);
+
+    render(<StockAnalysisPage onNavigate={vi.fn()} onOpenStockDetail={vi.fn()} />);
+    const panel = () => screen.getByRole("tabpanel");
+    await waitFor(() => expect(within(panel()).getByText("ゼロPBR銘柄")).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("tab", { name: /高配当・バリュー/ }));
+
+    expect(within(panel()).queryByText("ゼロPBR銘柄")).toBeNull();
+    expect(within(panel()).queryByText("マイナスPBR銘柄")).toBeNull();
+    expect(within(panel()).getByText("低PBRバリュー銘柄")).toBeTruthy();
   });
 });

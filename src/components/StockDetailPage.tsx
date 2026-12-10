@@ -28,6 +28,7 @@ import {
   formatStockChange,
   formatUsdWithJpyEstimate,
   getCurrencyMeta,
+  isHighPrecisionFx,
 } from "../lib/currency";
 import { changeTone, formatSignedPercent, normalizeRoundedZero } from "./changeTone";
 import { DEFAULT_USD_JPY_RATE } from "../data/marketConstants";
@@ -550,10 +551,21 @@ export function StockDetailPage({
           <div className="stock-hero-price" style={{ textAlign: "right" }}>
             <div style={{ fontSize: "2.2rem", fontWeight: 800 }} className="mono">
               {currencyMeta.symbol}
-              {stock.price.toLocaleString(currencyMeta.isJPY ? "ja-JP" : "en-US", {
-                minimumFractionDigits: stock.market === "US" ? 2 : Number.isInteger(stock.price) ? 0 : 2,
-                maximumFractionDigits: 2,
-              })}
+              {(() => {
+                const fourDecFx = isHighPrecisionFx(stock.ticker, stock.market);
+                const maxDigits = fourDecFx ? 4 : 2;
+                const minDigits = fourDecFx
+                  ? 4
+                  : stock.market === "US"
+                    ? 2
+                    : Number.isInteger(stock.price)
+                      ? 0
+                      : 2;
+                return stock.price.toLocaleString(currencyMeta.isJPY ? "ja-JP" : "en-US", {
+                  minimumFractionDigits: minDigits,
+                  maximumFractionDigits: maxDigits,
+                });
+              })()}
               <span className="tiny muted" style={{ fontSize: "1rem", marginLeft: "6px", fontWeight: 400 }}>
                 {currencyMeta.code}
               </span>

@@ -594,7 +594,7 @@ export function StockTechnicalChart({
         const isBenchmark =
           tickerToFetch.startsWith("^") ||
           tickerToFetch.includes("=") ||
-          tickerToFetch === "BTC-USD";
+          tickerToFetch.endsWith("-USD");
 
         if (isBenchmark) {
           try {

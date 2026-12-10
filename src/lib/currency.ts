@@ -121,8 +121,29 @@ export interface FormatPriceOptions {
 }
 
 /**
+ * Whether a USD-quoted instrument should retain 4-decimal FX pip precision
+ * (e.g. EURUSD=X, GBPUSD=X) rather than standard 2-decimal cent rounding.
+ */
+export function isHighPrecisionFx(
+  ticker?: string | null,
+  market?: string | null,
+): boolean {
+  if (detectStockCurrency(ticker, market) !== "USD") return false;
+  if (market === "FX") return true;
+  const trimmed =
+    typeof ticker === "string"
+      ? ticker
+          .trim()
+          .replace(/[！-～]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+          .toUpperCase()
+      : "";
+  return trimmed.endsWith("=X") || trimmed.startsWith("FX:") || trimmed.startsWith("FX_");
+}
+
+/**
  * Format a stock price with currency prefix/suffix and proper decimal places.
  * Japanese stocks: rounded to integer unless it has fractional part, e.g. "¥2,850".
+ * Non-JPY FX pairs (e.g. EURUSD=X): 4 decimals, e.g. "$1.0845".
  * US/global stocks: 2 decimals, e.g. "$182.50".
  */
 export function formatStockPrice(
@@ -132,30 +153,33 @@ export function formatStockPrice(
 ): string {
   if (typeof price !== "number" || !Number.isFinite(price) || price <= 0) return "---";
   const meta = getCurrencyMeta(ticker, options?.market);
+  const usdDecimals = isHighPrecisionFx(ticker, options?.market) ? 4 : 2;
+  const usdFmtOpts = { minimumFractionDigits: usdDecimals, maximumFractionDigits: usdDecimals };
 
   if (options?.showCode) {
     if (meta.isJPY) {
       return `${price.toLocaleString("ja-JP", { maximumFractionDigits: 2 })} JPY`;
     }
-    return `${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
+    return `${price.toLocaleString("en-US", usdFmtOpts)} USD`;
   }
 
   if (options?.showUnit) {
     if (meta.isJPY) {
       return `${price.toLocaleString("ja-JP", { maximumFractionDigits: 2 })} 円`;
     }
-    return `${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ドル`;
+    return `${price.toLocaleString("en-US", usdFmtOpts)} ドル`;
   }
 
   if (meta.isJPY) {
     return `¥${price.toLocaleString("ja-JP", { maximumFractionDigits: 2 })}`;
   }
-  return `$${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `$${price.toLocaleString("en-US", usdFmtOpts)}`;
 }
 
 /**
  * Format stock price change with currency symbol and +/- sign.
  * Japanese stocks: e.g. "+¥25", "-¥10".
+ * Non-JPY FX pairs: 4 decimals, e.g. "+$0.0042".
  * US/global stocks: e.g. "+$1.50", "-$0.75".
  */
 export function formatStockChange(
@@ -165,28 +189,31 @@ export function formatStockChange(
 ): string {
   if (typeof change !== "number" || !Number.isFinite(change)) return "---";
   const meta = getCurrencyMeta(ticker, options?.market);
-  const isZero = Math.abs(change) < 0.005 || Object.is(change, -0) || change === 0;
+  const usdDecimals = isHighPrecisionFx(ticker, options?.market) ? 4 : 2;
+  const zeroThreshold = 0.5 / Math.pow(10, usdDecimals);
+  const isZero = Math.abs(change) < zeroThreshold || Object.is(change, -0) || change === 0;
   const sign = isZero ? "" : change > 0 ? "+" : "-";
   const abs = isZero ? 0 : Math.abs(change);
+  const usdFmtOpts = { minimumFractionDigits: usdDecimals, maximumFractionDigits: usdDecimals };
 
   if (options?.showCode) {
     if (meta.isJPY) {
       return `${sign}${abs.toLocaleString("ja-JP", { maximumFractionDigits: 2 })} JPY`;
     }
-    return `${sign}${abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
+    return `${sign}${abs.toLocaleString("en-US", usdFmtOpts)} USD`;
   }
 
   if (options?.showUnit) {
     if (meta.isJPY) {
       return `${sign}${abs.toLocaleString("ja-JP", { maximumFractionDigits: 2 })} 円`;
     }
-    return `${sign}${abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ドル`;
+    return `${sign}${abs.toLocaleString("en-US", usdFmtOpts)} ドル`;
   }
 
   if (meta.isJPY) {
     return `${sign}¥${abs.toLocaleString("ja-JP", { maximumFractionDigits: 2 })}`;
   }
-  return `${sign}$${abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${sign}$${abs.toLocaleString("en-US", usdFmtOpts)}`;
 }
 
 /**

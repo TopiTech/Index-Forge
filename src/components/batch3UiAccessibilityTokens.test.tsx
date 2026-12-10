@@ -9,9 +9,10 @@ import {
   type ChartPoint,
 } from "./PerformanceChart";
 
-// Mock recharts Line and Area to capture props passed during render
+// Mock recharts Line, Area, and Tooltip to capture props passed during render
 const capturedLineProps: Array<Record<string, unknown>> = [];
 const capturedAreaProps: Array<Record<string, unknown>> = [];
+const capturedTooltipProps: Array<Record<string, unknown>> = [];
 
 vi.mock("recharts", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
@@ -30,6 +31,9 @@ vi.mock("recharts", async (importOriginal) => {
           if (props.name === "value" || props.dataKey === "value") {
             capturedAreaProps.push(props);
           }
+          if (typeof props.content === "function") {
+            capturedTooltipProps.push(props);
+          }
         }
       });
       return <div data-testid="composed-chart" />;
@@ -41,6 +45,7 @@ describe("Batch 3: UI-04 & UI-08 - VisualViewport Tracking & prefers-reduced-mot
   beforeEach(() => {
     capturedLineProps.length = 0;
     capturedAreaProps.length = 0;
+    capturedTooltipProps.length = 0;
     vi.restoreAllMocks();
   });
 
@@ -344,6 +349,73 @@ describe("Batch 3: UI-04 & UI-08 - VisualViewport Tracking & prefers-reduced-mot
 
       unmount();
       expect(removeEventListenerMock).toHaveBeenCalledWith("change", changeHandler);
+    });
+
+    it("formats SMA tooltips zero-safely and avoids -0.00pts on micro negative value spreads", () => {
+      const sampleData: ChartPoint[] = Array.from({ length: 26 }, (_, idx) => ({
+        date: `2026-01-${String(idx + 1).padStart(2, "0")}`,
+        value: idx === 25 ? 999.999 : 1000,
+        nikkei: 38000,
+      }));
+
+      render(
+        <PerformanceChart
+          data={sampleData}
+          loading={false}
+          syncing={false}
+          syncProgress={100}
+          timeframe="1M"
+          onTimeframeChange={vi.fn()}
+        />,
+      );
+
+      // Turn on SMA5 and SMA25 toggles
+      fireEvent.click(screen.getByRole("button", { name: "SMA5" }));
+      fireEvent.click(screen.getByRole("button", { name: "SMA25" }));
+
+      // 1) Value mode: micro-negative spread (-0.001) must render 0.00pts, never -0.00pts
+      const valueTooltipFn = capturedTooltipProps[capturedTooltipProps.length - 1]?.content as (
+        props: Record<string, unknown>,
+      ) => React.ReactNode;
+      expect(typeof valueTooltipFn).toBe("function");
+
+      const valueMarkup = render(
+        <>
+          {valueTooltipFn({
+            active: true,
+            label: "2026-01-26",
+            payload: [
+              { dataKey: "value", value: 999.999, payload: { date: "2026-01-26", value: 999.999, nikkei: 1000 } },
+              { dataKey: "nikkei", value: 1000, payload: { date: "2026-01-26", value: 999.999, nikkei: 1000 } },
+            ],
+          })}
+        </>,
+      );
+      expect(valueMarkup.container.textContent).toContain("0.00pts");
+      expect(valueMarkup.container.textContent).not.toContain("-0.00pts");
+
+      // 2) Percent mode: SMA5 / SMA25 use formatSignedPercent (zero-safe 0.00% / signed +...)
+      fireEvent.click(screen.getByRole("button", { name: "騰落率" }));
+      const pctTooltipFn = capturedTooltipProps[capturedTooltipProps.length - 1]?.content as (
+        props: Record<string, unknown>,
+      ) => React.ReactNode;
+      const pctMarkup = render(
+        <>
+          {pctTooltipFn({
+            active: true,
+            label: "2026-01-26",
+            payload: [
+              { dataKey: "value", value: 1.5, payload: { date: "2026-01-26", value: 1.5, nikkei: 1.0 } },
+              { dataKey: "nikkei", value: 1.0, payload: { date: "2026-01-26", value: 1.5, nikkei: 1.0 } },
+              { dataKey: "sma5", value: -0.001 },
+              { dataKey: "sma25", value: 1.25 },
+            ],
+          })}
+        </>,
+      );
+      expect(pctMarkup.container.textContent).toContain("0.00%");
+      expect(pctMarkup.container.textContent).not.toContain("-0.00%");
+      expect(pctMarkup.container.textContent).toContain("+1.25%");
     });
   });
 });

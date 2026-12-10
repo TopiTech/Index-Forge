@@ -260,4 +260,25 @@ describe("StockTechnicalChart request lifecycle (S5)", () => {
     // raw rejection was: a graceful, disclosed fallback instead of a crash.
     await waitFor(() => expect(screen.getByText(SYNTHETIC_BADGE)).toBeTruthy());
   });
+
+  it("queries /api/snapshot instead of /api/sync-prices or /api/calculate for -USD crypto assets like ETH-USD", async () => {
+    const requestedUrls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : String(input);
+        requestedUrls.push(url);
+        if (url.startsWith("/api/snapshot?symbol=ETH-USD")) {
+          return Promise.resolve(jsonResponse({ series: realSeries }));
+        }
+        return Promise.resolve(jsonResponse({}));
+      }),
+    );
+
+    render(<StockTechnicalChart stock={createStockQuote({ ticker: "ETH-USD", name: "Ethereum" })} theme="dark" />);
+
+    await waitFor(() => expect(document.querySelector(".spin.animate-spin")).toBeNull());
+    expect(requestedUrls).toEqual(["/api/snapshot?symbol=ETH-USD"]);
+    expect(screen.queryByText(SYNTHETIC_BADGE)).toBeNull();
+  });
 });

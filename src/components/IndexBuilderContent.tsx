@@ -156,6 +156,7 @@ export function IndexBuilderContent({
   const { success: toastSuccess, info: toastInfo, error: toastError, warning: toastWarning } =
     useToast();
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const pendingSaveAfterAuthRef = useRef(false);
   // Incremented once the authenticated session has been committed, so the retry
   // effect re-runs after login with the post-login role and limits.
   const [postAuthSaveNonce, setPostAuthSaveNonce] = useState(0);
@@ -604,6 +605,7 @@ export function IndexBuilderContent({
 
   const handleSubmit = async () => {
     if (!isAuthenticated) {
+      pendingSaveAfterAuthRef.current = true;
       setIsAuthModalOpen(true);
       setError(null);
       return;
@@ -703,7 +705,10 @@ export function IndexBuilderContent({
               </div>
               <button
                 type="button"
-                onClick={() => setIsAuthModalOpen(true)}
+                onClick={() => {
+                  pendingSaveAfterAuthRef.current = false;
+                  setIsAuthModalOpen(true);
+                }}
                 className="btn btn-sm btn-outline"
                 style={{
                   padding: "2px 8px",
@@ -1350,14 +1355,19 @@ export function IndexBuilderContent({
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => {
+          pendingSaveAfterAuthRef.current = false;
           setIsAuthModalOpen(false);
         }}
         onSuccess={() => {
+          const shouldRetrySave = pendingSaveAfterAuthRef.current;
+          pendingSaveAfterAuthRef.current = false;
           setIsAuthModalOpen(false);
           setError(null);
-          // The retry is driven by this nonce increment, which commits after the
-          // session update so the effect sees the post-login role/limits.
-          setPostAuthSaveNonce((n) => n + 1);
+          // Only retry saving when authentication was triggered by handleSubmit,
+          // never when the user clicked the top-banner auth button merely to unlock.
+          if (shouldRetrySave) {
+            setPostAuthSaveNonce((n) => n + 1);
+          }
         }}
       />
     </div>

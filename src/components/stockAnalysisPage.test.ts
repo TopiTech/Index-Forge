@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import { StockAnalysisPage, type StockAnalysisPageProps } from "./StockAnalysisPage";
-import type { PageView } from "../lib/navigation";
+import { resolveStockTicker, type PageView } from "../lib/navigation";
 
 /** Compile-time contract probe: `From extends To ? true : false`. */
 type IsAssignable<From, To> = From extends To ? true : false;
@@ -120,7 +120,10 @@ describe("StockAnalysisPage & Navigation Refinement Tests", () => {
       expect(appTsx).toContain("{activeStockTicker ? (");
       expect(appTsx).toContain("<StockDetailPage");
       expect(appTsx).toContain("<StockAnalysisPage");
-      expect(appTsx).toContain('navigateTo("stock", `?ticker=${t}`);');
+      // URL query serialization round-trips valid tickers carrying reserved characters (`=`, `^`, `-`, `.`).
+      for (const ticker of ["7203", "EURUSD=X", "^N225", "BTC-USD", "BRK.B"]) {
+        expect(resolveStockTicker("/stock", `?ticker=${encodeURIComponent(ticker)}`)).toBe(ticker);
+      }
     });
 
     it("updates activeStockTicker on popstate navigation between hub and detail", () => {

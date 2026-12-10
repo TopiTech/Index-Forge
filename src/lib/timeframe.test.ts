@@ -98,4 +98,23 @@ describe("filterByTimeframe calendar windows (M-3)", () => {
     expect(filterByTimeframe(data, "3M")[0].date).toBe("2026-03-29");
     expect(filterByTimeframe(data, "6M")[0].date).toBe("2026-01-01");
   });
+
+  it("drops malformed non-date entries when valid trading dates exist in range", () => {
+    const jstYear = new Date(Date.now() + 9 * 60 * 60 * 1000).getUTCFullYear().toString();
+    const data = [
+      { date: "N/A", close: 1 },
+      { date: `${jstYear}-02-30`, close: 2 },
+      { date: `${jstYear}bad`, close: 3 },
+      { date: `${jstYear}-01-15`, close: 4 },
+      { date: `${jstYear}-02-10`, close: 5 },
+    ];
+    expect(filterByTimeframe(data, "1M").map((p) => p.date)).toEqual([
+      `${jstYear}-01-15`,
+      `${jstYear}-02-10`,
+    ]);
+    expect(filterByTimeframe(data, "YTD").map((p) => p.date)).toEqual([
+      `${jstYear}-01-15`,
+      `${jstYear}-02-10`,
+    ]);
+  });
 });

@@ -554,10 +554,11 @@ export function MarketOverviewPage({
               : tone === "negative"
                 ? "var(--color-negative)"
                 : "var(--text-muted)";
+          const changeValTone = changeTone(asset.change, changeDigits);
           const changeText =
-            changeTone(asset.change, changeDigits) === "neutral"
+            changeValTone === "neutral"
               ? (0).toFixed(changeDigits)
-              : asset.change.toFixed(changeDigits);
+              : `${changeValTone === "positive" ? "+" : ""}${asset.change.toFixed(changeDigits)}`;
           return (
             <div
               key={asset.symbol}
@@ -651,7 +652,6 @@ export function MarketOverviewPage({
                     {isPositive && <TrendingUp size={14} />}
                     {isNegative && <TrendingDown size={14} />}
                     <span>
-                      {isPositive ? "+" : ""}
                       {changeText} ({formatSignedPercent(asset.changePercent)})
                     </span>
                   </div>

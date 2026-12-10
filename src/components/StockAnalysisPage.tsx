@@ -27,7 +27,7 @@ import {
   formatMarketCapDisplay,
   type StockQuoteFundamentals,
 } from "../lib/marketDataService";
-import { formatStockPrice, formatStockChange } from "../lib/currency";
+import { formatStockPrice, formatStockChange, isHighPrecisionFx } from "../lib/currency";
 import { POPULAR_STOCKS } from "../data/popularStocks";
 import { searchStockUniverse, normalizeSearchQuery, getUniverseStockByTicker } from "../data/stockUniverse";
 import { getRecentSearches } from "./GlobalSearchModal";
@@ -282,7 +282,13 @@ export function StockAnalysisPage({
             ["8306", "8316", "8411", "8058", "8001", "8031", "8053", "8002", "8766", "8604"].includes(stock.ticker)
           );
         case "HIGH_DIVIDEND":
-          return (stock.dividendYield ?? 0) >= 3.0 || (stock.pbr !== null && stock.pbr < 1.2);
+          return (
+            (stock.dividendYield ?? 0) >= 3.0 ||
+            (typeof stock.pbr === "number" &&
+              Number.isFinite(stock.pbr) &&
+              stock.pbr > 0 &&
+              stock.pbr < 1.2)
+          );
         case "US_TECH":
           return isUS || ["AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "TSLA"].includes(stock.ticker);
         default:
@@ -1163,11 +1169,13 @@ export function StockAnalysisPage({
             const macroFund = getCachedStockFundamentals(macro.symbol);
             const macroTone = changeTone(macroFund.changePercent, 2);
             const isUsdJpy = macro.symbol.includes("USDJPY");
-            const formattedPrice = isUsdJpy
-              ? `¥${macroFund.price.toFixed(2)}`
-              : macro.symbol.startsWith("^")
-              ? macroFund.price.toLocaleString("ja-JP", { maximumFractionDigits: 1 })
-              : macroFund.price.toLocaleString("ja-JP", { maximumFractionDigits: 2 });
+            const formattedPrice = isHighPrecisionFx(macro.symbol, macroFund.market)
+              ? formatStockPrice(macroFund.price, macro.symbol, { market: macroFund.market })
+              : isUsdJpy
+                ? `¥${macroFund.price.toFixed(2)}`
+                : macro.symbol.startsWith("^")
+                  ? macroFund.price.toLocaleString("ja-JP", { maximumFractionDigits: 1 })
+                  : macroFund.price.toLocaleString("ja-JP", { maximumFractionDigits: 2 });
 
             return (
               <div

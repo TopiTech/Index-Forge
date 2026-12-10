@@ -336,4 +336,25 @@ describe("MarketOverviewPage", () => {
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();
   });
+
+  it("aligns change sign with change precision independently of changePercent sign", async () => {
+    fetchOverview.mockResolvedValue(
+      makeOverview({
+        indices: [
+          quote({ symbol: "^T1", name: "微少変化指数", change: 0.001, changePercent: 0.01 }),
+          quote({ symbol: "^T2", name: "極微率指数", change: 0.01, changePercent: 0.001 }),
+          quote({ symbol: "^T3", name: "符号不一致防止指数", change: -0.01, changePercent: 0.006 }),
+        ],
+        forex: [],
+      }),
+    );
+
+    renderPage();
+
+    expect(await screen.findByText("0.00 (+0.01%)")).toBeTruthy();
+    expect(screen.getByText("+0.01 (0.00%)")).toBeTruthy();
+    expect(screen.getByText("-0.01 (+0.01%)")).toBeTruthy();
+    expect(screen.queryByText(/\+0\.00/)).toBeNull();
+    expect(screen.queryByText(/\+-0\.01/)).toBeNull();
+  });
 });

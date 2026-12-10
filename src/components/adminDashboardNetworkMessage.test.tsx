@@ -63,4 +63,33 @@ describe("AdminDashboard network-failure message", () => {
     expect(await screen.findByText(NETWORK_UNREACHABLE_MESSAGE)).toBeTruthy();
     expect(screen.queryByText("Failed to fetch")).toBeNull();
   });
+
+  it("reports non-controller AbortError on password fetch instead of masking it behind an empty table", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/admin/passwords")) {
+          throw new DOMException("The operation was aborted.", "AbortError");
+        }
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }),
+    );
+
+    render(
+      <AdminDashboard
+        indices={[]}
+        onBackToApp={() => {}}
+        onRefreshIndices={async () => {}}
+        saveCustomIndex={async () => ({ ok: true })}
+        deleteCustomIndex={async () => ({ ok: true })}
+      />,
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("The operation was aborted.");
+  });
 });

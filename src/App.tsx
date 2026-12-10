@@ -707,6 +707,14 @@ function AppContent({
     [applyDashboardSearchParams],
   );
 
+  const handleOpenStockDetail = useCallback(
+    (ticker: string) => {
+      setActiveStockTicker(ticker);
+      navigateTo("stock", `?ticker=${encodeURIComponent(ticker)}`);
+    },
+    [navigateTo],
+  );
+
   // Apply a pending `?index=` id as soon as the authoritative list contains it.
   // Waiting for `!loadingIndices` keeps a provisional (built-in) list from
   // resolving — and then clearing — a link to a custom index.
@@ -1124,10 +1132,7 @@ function AppContent({
         <Suspense fallback={<LoadingScreen />}>
           <MarketOverviewPage
             onNavigate={navigateTo}
-            onOpenStockDetail={(t) => {
-              setActiveStockTicker(t);
-              navigateTo("stock", `?ticker=${t}`);
-            }}
+            onOpenStockDetail={handleOpenStockDetail}
           />
         </Suspense>
       </PageLayout>
@@ -1156,10 +1161,7 @@ function AppContent({
           ) : (
             <StockAnalysisPage
               onNavigate={navigateTo}
-              onOpenStockDetail={(t) => {
-                setActiveStockTicker(t);
-                navigateTo("stock", `?ticker=${t}`);
-              }}
+              onOpenStockDetail={handleOpenStockDetail}
               onAddToIndex={handleAddStockToIndex}
               onAddToWatchlist={handleAddToWatchlist}
               onAddToPortfolio={handleAddToPortfolio}
@@ -1183,10 +1185,7 @@ function AppContent({
         <Suspense fallback={<LoadingScreen />}>
           <PortfolioManagerPage
             onNavigate={navigateTo}
-            onOpenStockDetail={(t) => {
-              setActiveStockTicker(t);
-              navigateTo("stock", `?ticker=${t}`);
-            }}
+            onOpenStockDetail={handleOpenStockDetail}
             onConvertAndCreateCustomIndex={(basket) => {
               const tempIndex: CustomIndex = {
                 id: `portfolio-${Date.now()}-${safeRandomId(6)}`,
@@ -1217,10 +1216,7 @@ function AppContent({
         <Suspense fallback={<LoadingScreen />}>
           <ScreenerPage
             onNavigate={navigateTo}
-            onOpenStockDetail={(t) => {
-              setActiveStockTicker(t);
-              navigateTo("stock", `?ticker=${t}`);
-            }}
+            onOpenStockDetail={handleOpenStockDetail}
             onBatchCreateCustomIndex={(basket) => {
               const tempIndex: CustomIndex = {
                 id: `screener-${Date.now()}-${safeRandomId(6)}`,
@@ -1251,10 +1247,7 @@ function AppContent({
         <Suspense fallback={<LoadingScreen />}>
           <CalendarPage
             onNavigate={navigateTo}
-            onOpenStockDetail={(t) => {
-              setActiveStockTicker(t);
-              navigateTo("stock", `?ticker=${t}`);
-            }}
+            onOpenStockDetail={handleOpenStockDetail}
           />
         </Suspense>
       </PageLayout>

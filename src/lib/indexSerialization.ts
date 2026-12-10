@@ -432,12 +432,10 @@ export function deserializeBasketFromCsv(csvStr: string): SerializationResult<Ba
     }
     seen.add(ticker);
 
-    const name = (
-      (nameIdx !== -1 && nameIdx < fields.length ? fields[nameIdx] : "") || ticker
-    ).slice(0, MAX_STOCK_NAME_LENGTH);
-    const theme = (
-      (themeIdx !== -1 && themeIdx < fields.length ? fields[themeIdx] : "") || "カスタム"
-    ).slice(0, MAX_THEME_LENGTH);
+    const rawName = nameIdx !== -1 && nameIdx < fields.length ? fields[nameIdx].trim() : "";
+    const name = (rawName || ticker).slice(0, MAX_STOCK_NAME_LENGTH);
+    const rawTheme = themeIdx !== -1 && themeIdx < fields.length ? fields[themeIdx].trim() : "";
+    const theme = (rawTheme || "カスタム").slice(0, MAX_THEME_LENGTH);
     const rawWeight =
       weightIdx !== -1 && weightIdx < fields.length
         ? parseNumericValue(fields[weightIdx], { allowedSuffixes: ["%"] })
@@ -575,7 +573,8 @@ export function deserializePortfolioFromCsv(
       continue;
     }
 
-    const name = ((nameIdx !== -1 && nameIdx < fields.length ? fields[nameIdx] : "") || ticker).slice(0, 100);
+    const rawName = nameIdx !== -1 && nameIdx < fields.length ? fields[nameIdx].trim() : "";
+    const name = (rawName || ticker).slice(0, 100);
     const rawShares =
       sharesIdx !== -1 && sharesIdx < fields.length
         ? parseNumericValue(fields[sharesIdx], { allowedSuffixes: PORTFOLIO_SHARE_SUFFIXES })
@@ -602,8 +601,10 @@ export function deserializePortfolioFromCsv(
     }
     const averageCost = rawCost;
 
-    const acquiredAt = dateIdx !== -1 && dateIdx < fields.length ? fields[dateIdx] : undefined;
-    const notes = (notesIdx !== -1 && notesIdx < fields.length ? fields[notesIdx] : undefined)?.slice(0, 500);
+    const rawAcquiredAt = dateIdx !== -1 && dateIdx < fields.length ? fields[dateIdx].trim() : "";
+    const acquiredAt = rawAcquiredAt || undefined;
+    const rawNotes = notesIdx !== -1 && notesIdx < fields.length ? fields[notesIdx].trim() : "";
+    const notes = rawNotes ? rawNotes.slice(0, 500) : undefined;
 
     // UI-37: position identity has exactly one owner. Going through the factory
     // keeps imported rows and UI-added rows on the same id scheme; deriving an

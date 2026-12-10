@@ -51,13 +51,27 @@ export function AuthModal({
 
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const authModeRef = useRef(authMode);
+  useEffect(() => {
+    authModeRef.current = authMode;
+  }, [authMode]);
+  useEffect(() => {
+    if (!isOpen) {
+      setError(null);
+      setPassword("");
+      setSecretCode("");
+      setTurnstileToken("");
+    }
+  }, [isOpen]);
   const {
     isLocked,
     remainingSeconds: lockoutRemainingSeconds,
     syncLockout,
   } = useLockoutCountdown({
     onExpire: () => {
-      setError(null);
+      if (authModeRef.current === "admin") {
+        setError(null);
+      }
       // The countdown ended: the administrator login is available again.
       setAdminLockout(false);
     },

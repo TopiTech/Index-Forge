@@ -40,12 +40,12 @@
     "reason": "N-7 登録済みレガシーピン（S6 残量）。振る舞いアサーションまたは実装非依存検証へ転換した場合は budget を縮小（自動でPASS）。正当な契約ピン（CSS/SQL/設定）は category の通り明示的な構造ガードとして維持。"
   },
   "src/components/stockAnalysisPage.test.ts": {
-    "budget": 51,
+    "budget": 50,
     "category": "mixed-contract",
     "reason": "N-7 登録済みレガシーピン（S6 残量）。振る舞いアサーションまたは実装非依存検証へ転換した場合は budget を縮小（自動でPASS）。正当な契約ピン（CSS/SQL/設定）は category の通り明示的な構造ガードとして維持。"
   },
   "src/components/StockTechnicalChart.test.ts": {
-    "budget": 19,
+    "budget": 18,
     "category": "impl-source",
     "reason": "N-7 登録済みレガシーピン（S6 残量）。振る舞いアサーションまたは実装非依存検証へ転換した場合は budget を縮小（自動でPASS）。正当な契約ピン（CSS/SQL/設定）は category の通り明示的な構造ガードとして維持。"
   },
@@ -105,7 +105,7 @@
     "reason": "N-7 登録済みレガシーピン（S6 残量）。振る舞いアサーションまたは実装非依存検証へ転換した場合は budget を縮小（自動でPASS）。正当な契約ピン（CSS/SQL/設定）は category の通り明示的な構造ガードとして維持。"
   },
   "src/lib/comprehensiveAuditSessionVerification.test.ts": {
-    "budget": 23,
+    "budget": 21,
     "category": "mixed-contract",
     "reason": "N-7 登録済みレガシーピン（S6 残量）。振る舞いアサーションまたは実装非依存検証へ転換した場合は budget を縮小（自動でPASS）。正当な契約ピン（CSS/SQL/設定）は category の通り明示的な構造ガードとして維持。"
   },

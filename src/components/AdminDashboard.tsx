@@ -394,7 +394,7 @@ export function AdminDashboard({
   }, []);
 
   const fetchSystemStats = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!isAdmin || !session?.adminToken) return;
 
     if (statsAbortControllerRef.current) {
       statsAbortControllerRef.current.abort();
@@ -438,7 +438,7 @@ export function AdminDashboard({
       // already running and owns it.
       if (isCurrent()) setLoadingStats(false);
     }
-  }, [isAdmin, getHeaders]);
+  }, [isAdmin, session?.adminToken, getHeaders]);
 
   // Fetch passwords
   const [passwordFetchError, setPasswordFetchError] = useState<string | null>(null);
@@ -450,7 +450,7 @@ export function AdminDashboard({
   const passwordFetchWaitersRef = useRef<Array<() => void>>([]);
 
   const fetchPasswords = useCallback(async (): Promise<void> => {
-    if (!isAdmin) return;
+    if (!isAdmin || !session?.adminToken) return;
     if (isFetchingPasswordsRef.current) {
       refetchQueuedRef.current = true;
       return new Promise<void>((resolve) => {
@@ -496,7 +496,6 @@ export function AdminDashboard({
         }
       }
     } catch (err: unknown) {
-      if (err instanceof Error && err.name === "AbortError") return;
       if (controller.signal.aborted) return;
       const msg = err instanceof Error ? err.message : "パスワード一覧の取得に失敗しました";
       console.error("Failed to fetch passwords:", err);
@@ -533,14 +532,15 @@ export function AdminDashboard({
         resolve();
       }
     }
-  }, [isAdmin, getHeaders]);
+  }, [isAdmin, session?.adminToken, getHeaders]);
 
   useEffect(() => {
     const waiters = passwordFetchWaitersRef.current;
-    if (isAdmin && activeTab === "passwords") {
+    const hasAdminSession = isAdmin && Boolean(session?.adminToken);
+    if (hasAdminSession && activeTab === "passwords") {
       fetchPasswords();
     }
-    if (isAdmin && activeTab === "system") {
+    if (hasAdminSession && activeTab === "system") {
       void fetchSystemStats();
     }
     return () => {
@@ -561,7 +561,7 @@ export function AdminDashboard({
       }
       statsGenerationRef.current += 1;
     };
-  }, [isAdmin, activeTab, fetchPasswords, fetchSystemStats]);
+  }, [isAdmin, session?.adminToken, activeTab, fetchPasswords, fetchSystemStats]);
 
   const prevSelectedIdRef = useRef<string | null>(null);
   const pendingSelectedIndexIdRef = useRef<string | null>(null);

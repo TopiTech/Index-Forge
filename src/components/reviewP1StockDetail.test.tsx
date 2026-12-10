@@ -78,4 +78,48 @@ describe("StockDetailPage fetch failure (P1-06)", () => {
     expect(fetchStockFundamentals.mock.calls[1]?.[1]).toBe(true);
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("最新データを表示中"));
   });
+
+  it("preserves 4-decimal FX pip precision in the hero price for non-JPY FX pairs like EURUSD=X", async () => {
+    const fxQuote: StockQuoteFundamentals = {
+      ...quote(),
+      ticker: "EURUSD=X",
+      name: "ユーロ / 米ドル",
+      market: "FX",
+      price: 1.0842,
+      change: 0.0042,
+      changePercent: 0.39,
+      previousClose: 1.08,
+      dayHigh: 1.086,
+      dayLow: 1.079,
+      yearHigh: 1.12,
+      yearLow: 1.05,
+    };
+    getCachedStockFundamentals.mockReturnValue(fxQuote);
+    fetchStockFundamentals.mockResolvedValue(fxQuote);
+
+    render(<StockDetailPage ticker="EURUSD=X" onNavigate={vi.fn()} />);
+    await waitFor(() => expect(fetchStockFundamentals).toHaveBeenCalledTimes(1));
+
+    expect(screen.getByText(/\$1\.0842/)).toBeTruthy();
+    expect(screen.getByText(/\+\$0\.0042/)).toBeTruthy();
+
+    cleanup();
+    const usQuote: StockQuoteFundamentals = {
+      ...quote(),
+      ticker: "AAPL",
+      name: "Apple Inc.",
+      market: "US",
+      price: 229,
+      change: 1.5,
+      changePercent: 0.66,
+      previousClose: 227.5,
+    };
+    getCachedStockFundamentals.mockReturnValue(usQuote);
+    fetchStockFundamentals.mockResolvedValue(usQuote);
+
+    render(<StockDetailPage ticker="AAPL" onNavigate={vi.fn()} />);
+    await waitFor(() => expect(fetchStockFundamentals).toHaveBeenCalledTimes(2));
+
+    expect(document.querySelector(".stock-hero-price")?.textContent).toContain("$229.00");
+  });
 });

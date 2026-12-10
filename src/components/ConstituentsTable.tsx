@@ -1,4 +1,4 @@
-import { useState, useMemo, Suspense, lazy } from "react";
+import { useState, useMemo, useRef, Suspense, lazy } from "react";
 import { motion } from "framer-motion";
 import { Card, Tag, SearchInput } from "./ui";
 import {
@@ -122,6 +122,7 @@ export function ConstituentsTable({
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isAddStockModalOpen, setIsAddStockModalOpen] = useState(false);
+  const pendingAddAfterAuthRef = useRef(false);
   const [pendingDeleteStock, setPendingDeleteStock] = useState<{
     ticker: string;
     name: string;
@@ -145,6 +146,7 @@ export function ConstituentsTable({
       return;
     }
     if (!isAuthenticated) {
+      pendingAddAfterAuthRef.current = true;
       setIsAuthModalOpen(true);
       return;
     }
@@ -190,6 +192,7 @@ export function ConstituentsTable({
       return;
     }
     if (!isAuthenticated) {
+      pendingAddAfterAuthRef.current = false;
       setPendingDeleteStock({ ticker, name: stockName });
       setIsAuthModalOpen(true);
       return;
@@ -531,7 +534,11 @@ export function ConstituentsTable({
               {!isAuthenticated && (
                 <button
                   type="button"
-                  onClick={() => setIsAuthModalOpen(true)}
+                  onClick={() => {
+                    pendingAddAfterAuthRef.current = false;
+                    setPendingDeleteStock(null);
+                    setIsAuthModalOpen(true);
+                  }}
                   className="btn btn-sm btn-outline"
                   style={{ padding: "2px 8px", fontSize: 11 }}
                 >
@@ -965,8 +972,11 @@ export function ConstituentsTable({
         onClose={() => {
           setIsAuthModalOpen(false);
           setPendingDeleteStock(null);
+          pendingAddAfterAuthRef.current = false;
         }}
         onSuccess={() => {
+          const shouldOpenAddStock = pendingAddAfterAuthRef.current;
+          pendingAddAfterAuthRef.current = false;
           if (pendingDeleteStock) {
             // Authentication finishes before this component's session state
             // re-renders. Preserve the original action, but still require an
@@ -974,7 +984,7 @@ export function ConstituentsTable({
             const target = pendingDeleteStock;
             setPendingDeleteStock(null);
             setConfirmDeleteStock(target);
-          } else {
+          } else if (shouldOpenAddStock) {
             setIsAddStockModalOpen(true);
           }
         }}

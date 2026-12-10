@@ -75,4 +75,17 @@ describe("IndexBuilderContent post-login save", () => {
     const [savedIndex] = onSave.mock.calls[0] as unknown as [{ name: string }];
     expect(savedIndex.name).toBe("ログイン後の名前");
   });
+
+  it("does not trigger an unintended save when authenticating via the header banner button", async () => {
+    const onSave = vi.fn(async () => ({ ok: true }));
+    render(<IndexBuilderContent onSave={onSave} />);
+
+    // Open auth modal from the top informational banner rather than the submit button.
+    fireEvent.click(screen.getByRole("button", { name: "パスワード認証" }));
+    fireEvent.click(screen.getByText("complete-login"));
+
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });

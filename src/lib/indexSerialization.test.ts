@@ -204,4 +204,23 @@ describe("indexSerialization", () => {
     expect(parseNumericValue("（500）")).toBe(-500);
     expect(parseNumericValue("(10%)", { allowedSuffixes: ["%"] })).toBe(-10);
   });
+
+  it("falls back cleanly when quoted CSV cells contain only whitespace", () => {
+    const basketCsv = 'コード,銘柄名,テーマ,比率(%)\n"7203","   ","   ","50"\n"AAPL","Apple","テック","50"';
+    const basketParsed = deserializeBasketFromCsv(basketCsv);
+    expect(basketParsed.ok).toBe(true);
+    expect(basketParsed.data?.[0]).toEqual({
+      ticker: "7203",
+      name: "7203",
+      theme: "カスタム",
+      weight: 50,
+    });
+
+    const portfolioCsv = 'コード,銘柄名,保有株数,取得単価,取得日,メモ\n"7203","   ","100","2500","   ","   "';
+    const portfolioParsed = deserializePortfolioFromCsv(portfolioCsv);
+    expect(portfolioParsed.ok).toBe(true);
+    expect(portfolioParsed.data?.[0].name).toBe("7203");
+    expect(portfolioParsed.data?.[0].acquiredAt).toBeUndefined();
+    expect(portfolioParsed.data?.[0].notes).toBeUndefined();
+  });
 });

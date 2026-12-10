@@ -510,9 +510,9 @@ export function GlobalSearchModal({
         // ignore: storage is unavailable
       }
       if (item.type === "stock") {
-        onNavigate("stock", `?ticker=${item.id}`);
+        onNavigate("stock", `?ticker=${encodeURIComponent(item.id)}`);
       } else {
-        onNavigate("dashboard", `?index=${item.id}`);
+        onNavigate("dashboard", `?index=${encodeURIComponent(item.id)}`);
       }
       onClose();
     },

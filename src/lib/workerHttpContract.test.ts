@@ -159,4 +159,23 @@ describe("Worker HTTP contract", () => {
       expect(valid.body).toEqual({ basket: [] });
     }
   });
+
+  it("preserves 4-decimal FX pip precision in /api/snapshot series and daily change for EURUSD=X", async () => {
+    stubYahooChart([1.0812, 1.0854]);
+
+    const response = await worker.fetch(
+      new Request("http://localhost/api/snapshot?symbol=EURUSD%3DX"),
+      createStubWorkerEnv(),
+    );
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      snapshot: { current: number; change: number; changePct: number };
+      series: { date: string; close: number }[];
+    };
+    expect(body.series.map((p) => p.close)).toEqual([1.0812, 1.0854]);
+    expect(body.snapshot.current).toBe(1.0854);
+    expect(body.snapshot.change).toBe(0.0042);
+    expect(body.snapshot.changePct).toBe(0.39);
+  });
 });

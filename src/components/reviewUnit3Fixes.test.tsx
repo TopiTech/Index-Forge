@@ -76,8 +76,10 @@ describe("BUG-08: CalendarPage unified metric tone parsing and flexible fullDate
       importance: "HIGH",
       time: "09:00 JST",
       market: "TSE",
-      previous: "0.0pt",
-      forecast: "1.0pt",
+      previous: "-0.0%",
+      revisedPrevious: "-0.0pt",
+      revision: 1,
+      forecast: "-0.0pt",
       actual: "-0.0pt",
     };
     vi.mocked(fetchUpcomingEvents).mockResolvedValue([sampleEvent]);
@@ -93,11 +95,14 @@ describe("BUG-08: CalendarPage unified metric tone parsing and flexible fullDate
     const detailBtn = await screen.findByRole("button", {
       name: "ゼロ埋めなしカレンダーイベントのイベント詳細を表示",
     });
+    expect(screen.queryByText("-0.0pt")).toBeNull();
+    expect(screen.queryByText("-0.0%")).toBeNull();
     fireEvent.click(detailBtn);
 
-    // Detail modal shows actual value "-0.0pt" with neutral text color, never red/green
-    const actualNode = await screen.findByText("-0.0pt", { selector: "div" });
-    expect((actualNode as HTMLElement).style.color).toBe("var(--text-primary)");
+    // Detail modal normalizes "-0.0pt"/"-0.0%" to unsigned zero with neutral text color
+    const actualNode = await screen.findAllByText("0.0pt", { selector: "div" });
+    expect((actualNode[actualNode.length - 1] as HTMLElement).style.color).toBe("var(--text-primary)");
+    expect(screen.queryByText(/-0\.0(?:pt|%)/)).toBeNull();
 
     // Close modal and switch to CALENDAR grid view
     fireEvent.click(screen.getByRole("button", { name: "閉じる" }));

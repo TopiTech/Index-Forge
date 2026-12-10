@@ -83,7 +83,10 @@ export function RiskMetricsCard({
     },
     {
       label: "最大ドローダウン (MDD)",
-      value: metrics.maxDrawdown > 0 ? `-${pctFmt.format(metrics.maxDrawdown)}%` : "0.00%",
+      value:
+        changeTone(metrics.maxDrawdown, 2) === "neutral"
+          ? "0.00%"
+          : `-${pctFmt.format(Math.abs(normalizeRoundedZero(metrics.maxDrawdown, 2)))}%`,
       sub: "期間最高値からの最大下落幅",
       icon: <ArrowDownRight size={15} style={{ color: "var(--neon-red)" }} />,
       color:

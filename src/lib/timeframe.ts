@@ -78,7 +78,10 @@ export function filterByTimeframe<T extends { date: string }>(
     // Never mix the previous year into a YTD series. Returning a short series
     // is safer than labeling a cross-year return as year-to-date; callers can
     // render it as insufficient data when fewer than two points are available.
-    return data.filter((point) => point.date.startsWith(currentYear));
+    const yearPrefix = `${currentYear}-`;
+    return data.filter(
+      (point) => parseTradingDate(point.date) !== null && point.date.startsWith(yearPrefix),
+    );
   }
   // Fixed point counts (5/22/65/130) approximated calendar months by trading
   // days, so a sparse series showed two calendar months under the "1か月"
@@ -95,5 +98,5 @@ export function filterByTimeframe<T extends { date: string }>(
         ? shiftTradingMonth(latest, 3)
         : shiftTradingMonth(latest, 6);
   if (cutoff === null) return [...data];
-  return data.filter((point) => point.date >= cutoff);
+  return data.filter((point) => parseTradingDate(point.date) !== null && point.date >= cutoff);
 }

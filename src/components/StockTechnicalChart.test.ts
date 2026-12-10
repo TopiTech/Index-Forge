@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import { detectStockCurrency } from "../lib/currency";
+import { detectStockCurrency, formatStockPrice, isHighPrecisionFx } from "../lib/currency";
 import { createStockQuote } from "../test-helpers/quote";
 
 describe("StockTechnicalChart & StockDetailPage Integration", () => {
@@ -55,8 +55,10 @@ describe("StockTechnicalChart & StockDetailPage Integration", () => {
       expect(detailTsx).toContain("<StockTechnicalChart stock={stock} theme={theme} />");
     });
 
-    it("uses hardened currency formatting for hero price and range", () => {
-      expect(detailTsx).toMatch(/minimumFractionDigits:\s*stock\.market === "US" \? 2 :/);
+    it("uses hardened currency formatting for hero price, non-JPY FX pip precision, and range", () => {
+      expect(isHighPrecisionFx("EURUSD=X", "FX")).toBe(true);
+      expect(formatStockPrice(1.0842, "EURUSD=X", { market: "FX" })).toBe("$1.0842");
+      expect(formatStockPrice(229, "AAPL", { market: "US" })).toBe("$229.00");
       expect(detailTsx).toContain("formatStockPrice(stock.previousClose, stock.ticker");
       expect(detailTsx).toContain("formatUsdWithJpyEstimate");
       expect(detailTsx).toContain("formatStockChange");

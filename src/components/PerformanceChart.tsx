@@ -584,7 +584,7 @@ export function PerformanceChart({
                             <span style={{ color: "var(--neon-yellow)" }}>SMA (5):</span>
                             <span>
                               {viewMode === "percent"
-                                ? `${pct.format(sma5Item.value)}%`
+                                ? formatSignedPercent(sma5Item.value, 2)
                                 : fmt.format(sma5Item.value)}
                             </span>
                           </div>
@@ -597,7 +597,7 @@ export function PerformanceChart({
                             <span style={{ color: "var(--neon-magenta)" }}>SMA (25):</span>
                             <span>
                               {viewMode === "percent"
-                                ? `${pct.format(sma25Item.value)}%`
+                                ? formatSignedPercent(sma25Item.value, 2)
                                 : fmt.format(sma25Item.value)}
                             </span>
                           </div>
@@ -622,7 +622,9 @@ export function PerformanceChart({
                           >
                             {viewMode === "percent"
                               ? `${formatSignedPercent(spread, 2)}pt`
-                              : `${spreadTone === "positive" ? "+" : ""}${pct.format(spread)}pts`}
+                              : spreadTone === "neutral"
+                                ? `${pct.format(0)}pts`
+                                : `${spreadTone === "positive" ? "+" : ""}${pct.format(spread)}pts`}
                           </span>
                         </div>
                       )}

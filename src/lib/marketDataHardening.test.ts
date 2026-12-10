@@ -113,6 +113,18 @@ describe("sanitizeStockFundamentals", () => {
     expect(sanitized.market).toBe(baseline.market);
   });
 
+  it("accepts all valid StockMarket values from the server (ETF, REIT, PRO, INDEX, FX, COMMODITY, CRYPTO)", () => {
+    const markets = ["PRIME", "STANDARD", "GROWTH", "US", "ETF", "REIT", "PRO", "INDEX", "FX", "COMMODITY", "CRYPTO"] as const;
+    for (const market of markets) {
+      const sanitized = sanitizeStockFundamentals(
+        { ticker: "7203", price: 2900, market },
+        { ...baseline, market: "US" },
+        "7203",
+      );
+      expect(sanitized.market).toBe(market);
+    }
+  });
+
   it("falls back to the baseline for blank text fields", () => {
     const sanitized = sanitizeStockFundamentals(
       { ticker: "7203", price: 2900, name: "   ", theme: "" },

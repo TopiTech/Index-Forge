@@ -110,10 +110,11 @@ function FieldValueBadge({ provenance }: { provenance?: CalendarValueProvenance 
  * 捏造せず、改定後値だけを出す。
  */
 function revisedPreviousLabel(event: CalendarEvent): string | null {
-  if (!event.revisedPrevious) return null;
+  const normalizedRevised = normalizeMetricText(event.revisedPrevious);
+  if (!normalizedRevised) return null;
   const revisionCount =
     typeof event.revision === "number" && event.revision > 0 ? `（${event.revision}回改定）` : "";
-  return `改定後 ${event.revisedPrevious}${revisionCount}`;
+  return `改定後 ${normalizedRevised}${revisionCount}`;
 }
 
 function RevisedPreviousNote({ event, block = false }: { event: CalendarEvent; block?: boolean }) {
@@ -1023,7 +1024,7 @@ export function CalendarPage({
                       <div className="tiny muted">
                         {evt.previous && (
                           <>
-                            前回: <strong className="mono">{evt.previous}</strong>
+                            前回: <strong className="mono">{normalizeMetricText(evt.previous)}</strong>
                             <FieldValueBadge provenance={evt.fieldProvenance?.previous} />
                           </>
                         )}
@@ -1032,13 +1033,13 @@ export function CalendarPage({
                     )}
                     {evt.forecast && (
                       <div className="tiny muted">
-                        市場予想: <strong className="mono" style={{ color: "var(--accent-text)" }}>{evt.forecast}</strong>
+                        市場予想: <strong className="mono" style={{ color: "var(--accent-text)" }}>{normalizeMetricText(evt.forecast)}</strong>
                         <FieldValueBadge provenance={evt.fieldProvenance?.forecast} />
                       </div>
                     )}
                     {evt.actual && (
                       <div className="tiny muted">
-                        結果: <strong className="mono" style={{ color: metricToneColor(metricTone(evt.actual)) }}>{evt.actual}</strong>
+                        結果: <strong className="mono" style={{ color: metricToneColor(metricTone(evt.actual)) }}>{normalizeMetricText(evt.actual)}</strong>
                         <FieldValueBadge provenance={evt.fieldProvenance?.actual} />
                       </div>
                     )}
@@ -1384,7 +1385,7 @@ export function CalendarPage({
                 <div>
                   <span className="tiny muted mono block">前回値</span>
                   <div className="mono bold" style={{ fontSize: "1.1rem" }}>
-                    {selectedEvent.previous || "--"}
+                    {normalizeMetricText(selectedEvent.previous) || "--"}
                   </div>
                   {selectedEvent.previous && (
                     <FieldValueBadge provenance={selectedEvent.fieldProvenance?.previous} />
@@ -1394,7 +1395,7 @@ export function CalendarPage({
                 <div>
                   <span className="tiny muted mono block">市場予想</span>
                   <div className="mono bold" style={{ fontSize: "1.1rem", color: "var(--accent-text)" }}>
-                    {selectedEvent.forecast || "--"}
+                    {normalizeMetricText(selectedEvent.forecast) || "--"}
                   </div>
                   {selectedEvent.forecast && (
                     <FieldValueBadge provenance={selectedEvent.fieldProvenance?.forecast} />
@@ -1403,7 +1404,7 @@ export function CalendarPage({
                 <div>
                   <span className="tiny muted mono block">発表結果</span>
                   <div className="mono bold" style={{ fontSize: "1.1rem", color: getActualResultColor(selectedEvent.actual) }}>
-                    {selectedEvent.actual || "--"}
+                    {normalizeMetricText(selectedEvent.actual) || "--"}
                   </div>
                   {selectedEvent.actual && (
                     <FieldValueBadge provenance={selectedEvent.fieldProvenance?.actual} />

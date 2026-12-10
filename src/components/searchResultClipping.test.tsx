@@ -104,6 +104,19 @@ describe("ISSUE-13: search result clipping (MAX_SEARCH_RESULTS)", () => {
     expect(screen.queryByText("検索銘柄81")).toBeNull();
     expect(screen.getByText("他 20 件... 検索条件を絞り込んでください")).toBeTruthy();
   });
+
+  it("encodes reserved characters such as '=' when navigating from search results", () => {
+    const onNavigate = vi.fn();
+    render(<GlobalSearchModal isOpen onClose={() => {}} onNavigate={onNavigate} />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText(/銘柄名、コード/),
+      { target: { value: "EURUSD=X" } },
+    );
+
+    fireEvent.click(screen.getAllByRole("option", { name: /EURUSD=X/ })[0]);
+    expect(onNavigate).toHaveBeenCalledWith("stock", "?ticker=EURUSD%3DX");
+  });
 });
 
 describe("ISSUE-16: SearchInput clear button 44px tap target", () => {

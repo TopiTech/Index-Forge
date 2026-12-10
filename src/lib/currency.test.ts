@@ -128,4 +128,17 @@ describe("Currency Utilities (Enhanced & Hardened)", () => {
       expect(formatUsdWithJpyEstimate(null)).toBe("---");
     });
   });
+
+  describe("non-JPY FX 4-decimal pip precision", () => {
+    it("preserves 4 decimal places for non-JPY FX prices and changes", () => {
+      expect(formatStockPrice(1.0845, "EURUSD=X", { market: "FX" })).toBe("$1.0845");
+      expect(formatStockPrice(1.1, "EURUSD=X")).toBe("$1.1000");
+      expect(formatStockChange(0.0042, "EURUSD=X", { market: "FX" })).toBe("+$0.0042");
+      expect(formatStockChange(-0.0018, "GBPUSD=X")).toBe("-$0.0018");
+      expect(formatStockChange(0.00001, "EURUSD=X")).toBe("$0.0000");
+      expect(formatStockChange(-0.00001, "EURUSD=X")).toBe("$0.0000");
+      // JPY-quoted FX pairs keep JPY formatting
+      expect(formatStockPrice(155.25, "USDJPY=X", { market: "FX" })).toBe("¥155.25");
+    });
+  });
 });

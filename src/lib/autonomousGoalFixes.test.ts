@@ -16,7 +16,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { clearAuth } from "../lib/auth";
 import worker from "../../worker/index";
 import type { WorkerExecutionContext } from "../../worker/internal";
 import { asWorkerEnv } from "../test-helpers/env";
@@ -60,11 +61,14 @@ function createFetchMock() {
 type FetchMock = ReturnType<typeof createFetchMock>;
 
 beforeEach(() => {
+  clearAuth();
   window.localStorage.clear();
   window.sessionStorage.clear();
 });
 
 afterEach(() => {
+  cleanup();
+  clearAuth();
   vi.unstubAllGlobals();
   window.localStorage.clear();
   window.sessionStorage.clear();
@@ -332,6 +336,53 @@ describe("Autonomous Goal Review Fixes: ConstituentsTable Unauthenticated Owner 
 
     fireEvent.click(screen.getByRole("button", { name: "削除する" }));
     await waitFor(() => expect(onRemoveStock).toHaveBeenCalledWith("7203.T"));
+  });
+
+  it("does not leave AddStockModal pending when authenticating via the read-only admin login banner", async () => {
+    const onAddStock = vi.fn(async () => ({ ok: true }));
+    const fetchMock = createFetchMock();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { rerender } = render(
+      createElement(
+        ToastProvider,
+        null,
+        createElement(ConstituentsTable, {
+          basket: BASKET,
+          selectedTheme: null,
+          canEdit: false,
+          onAddStock,
+        }),
+      ),
+    );
+
+    // Click the read-only banner login button and complete a general-user login.
+    fireEvent.click(screen.getByRole("button", { name: /管理者ログイン/ }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /一般ユーザー/ }));
+    fireEvent.change(screen.getByLabelText(/アクセスパスワード/), {
+      target: { value: "user-password" },
+    });
+    fireEvent.submit(document.getElementById("auth-modal-form") as HTMLFormElement);
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // Switching to an editable index must not suddenly pop open AddStockModal.
+    rerender(
+      createElement(
+        ToastProvider,
+        null,
+        createElement(ConstituentsTable, {
+          basket: BASKET,
+          selectedTheme: null,
+          canEdit: true,
+          onAddStock,
+        }),
+      ),
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

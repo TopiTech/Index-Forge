@@ -199,3 +199,62 @@ describe("C5: the stock limit applies only to general users", () => {
     expect(screen.getByRole("alert").textContent).toContain("この権限/プランの上限（最大2銘柄）");
   });
 });
+
+describe("AuthModal lockout & reset isolation", () => {
+  it("preserves general-user login errors when a background admin lockout countdown expires", async () => {
+    authMock.adminLogin.mockResolvedValue({
+      ok: false,
+      locked: true,
+      remainingSeconds: 1,
+      remainingAttempts: 0,
+    });
+    authMock.login.mockResolvedValue({
+      ok: false,
+      error: "ユーザーパスワードが誤っています",
+    });
+
+    render(<AuthModal isOpen onClose={vi.fn()} />);
+
+    await waitFor(() => expect(turnstileMock.params.length).toBeGreaterThan(0));
+    fireEvent.change(screen.getByLabelText(/管理者パスワード/), { target: { value: "secret" } });
+    fireEvent.change(document.getElementById("auth-modal-secret-code-input") as HTMLInputElement, {
+      target: { value: "code" },
+    });
+    act(() => {
+      turnstileMock.params[turnstileMock.params.length - 1].callback?.("tok");
+    });
+    fireEvent.submit(document.getElementById("auth-modal-form") as HTMLFormElement);
+    await waitFor(() =>
+      expect(screen.getByText("管理者ログインのセキュリティロック発動中")).toBeTruthy(),
+    );
+
+    // Switch to user mode and submit an invalid password while admin lockout countdown finishes.
+    fireEvent.click(screen.getByRole("button", { name: "一般ユーザー" }));
+    fireEvent.change(screen.getByLabelText(/アクセスパスワード/), { target: { value: "wrong" } });
+    fireEvent.submit(document.getElementById("auth-modal-form") as HTMLFormElement);
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain("ユーザーパスワードが誤っています"),
+    );
+
+    // Wait >1.1s so useLockoutCountdown's 1s expiry fires; user-mode error must stay visible.
+    await new Promise((r) => setTimeout(r, 1250));
+    expect(screen.getByRole("alert").textContent).toContain("ユーザーパスワードが誤っています");
+  });
+
+  it("clears transient password input and error state when closed externally via isOpen=false", async () => {
+    authMock.login.mockResolvedValue({ ok: false, error: "テスト用エラー" });
+    const { rerender } = render(<AuthModal isOpen onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "一般ユーザー" }));
+    const input = screen.getByLabelText(/アクセスパスワード/) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "my-secret" } });
+    fireEvent.submit(document.getElementById("auth-modal-form") as HTMLFormElement);
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("テスト用エラー"));
+
+    rerender(<AuthModal isOpen={false} onClose={vi.fn()} />);
+    rerender(<AuthModal isOpen onClose={vi.fn()} />);
+
+    expect((screen.getByLabelText(/アクセスパスワード/) as HTMLInputElement).value).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
