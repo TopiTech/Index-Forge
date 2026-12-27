@@ -196,6 +196,7 @@ describe("worker fetch handlers", () => {
     const res1 = await worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
+        headers: { "content-type": "application/json" },
         body: "invalid-json",
       }),
       env as any,
@@ -206,6 +207,7 @@ describe("worker fetch handlers", () => {
     const res2 = await worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ tickers: [] }),
       }),
       env as any,
@@ -216,6 +218,7 @@ describe("worker fetch handlers", () => {
     const res3 = await worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ tickers: ["invalid ticker!!"] }),
       }),
       env as any,
@@ -230,6 +233,7 @@ describe("worker fetch handlers", () => {
     const res1 = await worker.fetch(
       new Request("http://localhost/api/calculate", {
         method: "POST",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ basket: [{ ticker: "9984", name: "SBG", theme: "AI", weight: 100 }], baseValue: -5 }),
       }),
       env as any,
@@ -240,6 +244,7 @@ describe("worker fetch handlers", () => {
     const res2 = await worker.fetch(
       new Request("http://localhost/api/calculate", {
         method: "POST",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ basket: [{ ticker: "9984", name: "SBG", theme: "AI", weight: 150 }] }),
       }),
       env as any,
@@ -251,6 +256,7 @@ describe("worker fetch handlers", () => {
     const env = createMockEnv();
     const req = new Request("http://localhost/api/calculate", {
       method: "POST",
+      headers: { "content-type": "application/json" },
       body: JSON.stringify({
         basket: [{ ticker: "9984", name: "SoftBank", theme: "AI", weight: 100 }],
         baseValue: 1000,
@@ -317,6 +323,7 @@ describe("worker fetch handlers", () => {
     const res1 = await worker.fetch(
       new Request("http://localhost/api/indices", {
         method: "POST",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: "Test",
           baseValue: -100,
@@ -331,6 +338,7 @@ describe("worker fetch handlers", () => {
     const res2 = await worker.fetch(
       new Request("http://localhost/api/indices", {
         method: "POST",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: "Test",
           basket: [{ ticker: "7203<script>", name: "Toyota", weight: 100 }],
@@ -344,6 +352,7 @@ describe("worker fetch handlers", () => {
     const res3 = await worker.fetch(
       new Request("http://localhost/api/indices", {
         method: "POST",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: "Test",
           basket: [{ ticker: "7203", name: "Toyota", weight: 0 }],
@@ -357,6 +366,7 @@ describe("worker fetch handlers", () => {
     const res4 = await worker.fetch(
       new Request("http://localhost/api/indices", {
         method: "POST",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ name: "Test", basket: [] }),
       }),
       env as any,

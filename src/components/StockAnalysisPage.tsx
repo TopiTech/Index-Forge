@@ -444,6 +444,7 @@ export function StockAnalysisPage({
     e.stopPropagation();
     try {
       const confirmed = await onAddToWatchlist?.(ticker);
+      if (!mountedRef.current) return;
       if (confirmed === true) {
         setAddedWatchlistMap((prev) => ({ ...prev, [ticker]: true }));
       }

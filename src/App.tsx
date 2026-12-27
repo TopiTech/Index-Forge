@@ -350,6 +350,16 @@ function IndexRegionError({ message, onRetry }: { message: string; onRetry: () =
 
 /** Lightweight stand-in shown while the ⌘K palette chunk downloads. */
 function SearchModalLoadingShell({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div

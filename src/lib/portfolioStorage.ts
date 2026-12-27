@@ -379,17 +379,27 @@ export function consumeSaveFailure(): boolean {
   return failed;
 }
 
-// Save positions to localStorage
+// Save positions to localStorage. The payload is sanitized through the same
+// boundary the load path uses: writing a row verbatim (e.g. `shares: NaN`,
+// which JSON.stringify turns into `null`) would report success and then drop
+// the holding silently on the next load.
 export function savePortfolioPositions(positions: PortfolioPosition[]): boolean {
   const storage = getLocalStorage();
   if (!storage) {
     lastSaveFailed = true;
     return false;
   }
+  const sanitized = sanitizeStoredPositions(positions);
   try {
-    storage.setItem(STORAGE_KEY_PORTFOLIO, JSON.stringify(positions));
-    lastSaveFailed = false;
-    return true;
+    storage.setItem(STORAGE_KEY_PORTFOLIO, JSON.stringify(sanitized));
+    // A dropped *or repaired* row (duplicate/missing id rewritten by the
+    // sanitizer) means the persisted shape differs from what the caller
+    // holds, so the id-based post-write verification would compare against
+    // the wrong id. Report it as a failure instead of claiming success.
+    lastSaveFailed =
+      sanitized.length !== positions.length ||
+      sanitized.some((position, index) => position.id !== positions[index]?.id);
+    return !lastSaveFailed;
   } catch {
     lastSaveFailed = true;
     return false;
@@ -547,17 +557,20 @@ export function addWatchlistTicker(ticker: string): boolean {
   return addWatchlistTickerDetailed(ticker).ok;
 }
 
-// Save watchlist to localStorage
+// Save watchlist to localStorage (same sanitization discipline as positions).
 export function saveWatchlist(tickers: string[]): boolean {
   const storage = getLocalStorage();
   if (!storage) {
     lastSaveFailed = true;
     return false;
   }
+  const sanitized = sanitizeWatchlist(tickers);
   try {
-    storage.setItem(STORAGE_KEY_WATCHLIST, JSON.stringify(tickers));
-    lastSaveFailed = false;
-    return true;
+    storage.setItem(STORAGE_KEY_WATCHLIST, JSON.stringify(sanitized));
+    lastSaveFailed =
+      sanitized.length !== tickers.length ||
+      sanitized.some((ticker, index) => ticker !== tickers[index]);
+    return !lastSaveFailed;
   } catch {
     lastSaveFailed = true;
     return false;

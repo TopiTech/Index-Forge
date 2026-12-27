@@ -324,7 +324,7 @@ export function ThemeHeatmap({ stockDetails, selectedTheme, onSelectTheme }: The
                   <div className="heatmap-group-title">
                     <span>{theme}</span>
                     <span className="tag tag-theme" style={{ fontSize: 9, padding: "1px 5px" }}>
-                      {stocks.length}銘柄 ({themeWeight.toFixed(1)}%)
+                      {stocks.length}銘柄 ({Number.isFinite(themeWeight) ? `${themeWeight.toFixed(1)}%` : "---"})
                     </span>
                   </div>
                   <button

@@ -629,10 +629,12 @@ export function MarketOverviewPage({
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
                 <div>
                   <div style={{ fontSize: "1.35rem", fontWeight: 700 }} className="mono">
-                    {asset.price.toLocaleString("en-US", {
-                      minimumFractionDigits: asset.category === "FX" ? 2 : 2,
-                      maximumFractionDigits: asset.category === "FX" ? 4 : 2,
-                    })}
+                    {Number.isFinite(asset.price)
+                      ? asset.price.toLocaleString("en-US", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: asset.category === "FX" ? 4 : 2,
+                        })
+                      : "---"}
                     <span className="tiny muted" style={{ marginLeft: "4px", fontWeight: 400 }}>
                       {asset.currency}
                     </span>
@@ -661,8 +663,12 @@ export function MarketOverviewPage({
                 {asset.sparkline && asset.sparkline.length > 0 && (() => {
                   const validData = asset.sparkline.filter((v) => typeof v === "number" && Number.isFinite(v));
                   if (validData.length === 0) return null;
-                  const min = Math.min(...validData);
-                  const max = Math.max(...validData);
+                  let min = validData[0];
+                  let max = validData[0];
+                  for (let i = 1; i < validData.length; i++) {
+                    if (validData[i] < min) min = validData[i];
+                    if (validData[i] > max) max = validData[i];
+                  }
                   const range = max - min || 1;
                   return (
                     <div style={{ width: "70px", height: "28px", display: "flex", alignItems: "flex-end", gap: "3px" }}>

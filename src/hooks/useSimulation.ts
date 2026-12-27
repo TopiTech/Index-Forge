@@ -953,12 +953,18 @@ function weekdayOfIsoDate(date: string): number {
 
 export function generateFallbackStockUniverse(basket: BasketItem[], days = 180): StockSeries[] {
   const dates: string[] = [];
-  const now = new Date();
+  // Step back by whole JST calendar days, not fixed 24h intervals: across a
+  // DST fall-back the local day is 25h long, so `- i * 24h` can land two
+  // steps on the same JST date and duplicate series points.
+  const todayJst = jstDateString(new Date());
+  const [todayYear, todayMonth, todayDay] = todayJst.split("-").map(Number);
+  const todayUtcMs = Date.UTC(todayYear, todayMonth - 1, todayDay);
   for (let i = days; i >= 0; i--) {
-    const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-    // Demo dates are displayed next to real market data, so they use the
-    // shared JST calendar (src/lib/marketCache) rather than the UTC date.
-    const date = jstDateString(d);
+    const shifted = new Date(todayUtcMs - i * 24 * 60 * 60 * 1000);
+    const year = shifted.getUTCFullYear();
+    const month = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(shifted.getUTCDate()).padStart(2, "0");
+    const date = `${year}-${month}-${day}`;
     const dayOfWeek = weekdayOfIsoDate(date);
     if (dayOfWeek !== 0 && dayOfWeek !== 6) {
       dates.push(date);

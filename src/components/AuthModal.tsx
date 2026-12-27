@@ -495,7 +495,7 @@ export function AuthModal({
               <div style={{ position: "relative" }}>
                 <input
                   id="auth-modal-secret-code-input"
-                  type="text"
+                  type={showSecretCode ? "text" : "password"}
                   inputMode="text"
                   lang="ja"
                   autoComplete="off"

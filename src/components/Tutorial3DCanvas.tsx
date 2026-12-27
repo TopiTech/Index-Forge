@@ -199,9 +199,15 @@ export const Tutorial3DCanvas = forwardRef<Tutorial3DCanvasHandle, Tutorial3DCan
 
     // Pointer events for orbit rotation
     const handlePointerDown = (e: React.PointerEvent) => {
-      isDraggingRef.current = true;
       lastPointerPosRef.current = { x: e.clientX, y: e.clientY };
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        isDraggingRef.current = true;
+      } catch {
+        // Inactive pointer (synthetic/fast sequence): stay out of drag mode
+        // instead of wedging the canvas dragging until the next pointerup.
+        isDraggingRef.current = false;
+      }
     };
 
     const handlePointerMove = (e: React.PointerEvent) => {

@@ -561,6 +561,7 @@ export function StockDetailPage({
                     : Number.isInteger(stock.price)
                       ? 0
                       : 2;
+                if (!Number.isFinite(stock.price)) return "---";
                 return stock.price.toLocaleString(currencyMeta.isJPY ? "ja-JP" : "en-US", {
                   minimumFractionDigits: minDigits,
                   maximumFractionDigits: maxDigits,
@@ -919,7 +920,7 @@ export function StockDetailPage({
                         {f.fiscalYear}
                       </td>
                       <td style={{ textAlign: "right" }} className="mono">
-                        {f.revenue.toLocaleString()}
+                        {Number.isFinite(f.revenue) ? f.revenue.toLocaleString() : "---"}
                       </td>
                       <td
                         style={{

@@ -792,7 +792,7 @@ export function StockTechnicalChart({
       hide_legend: false,
       save_image: false,
       studies: ["STD;SMA"],
-    });
+    }).replace(/</g, "\\u003c");
 
     const resizeTimers: ReturnType<typeof setTimeout>[] = [];
 

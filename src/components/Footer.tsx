@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { getViewPath, type PageView } from "../lib/navigation";
 import { useAuth } from "../hooks/useAuth";
+import { jstDateString } from "../lib/marketCache";
 
 export type { PageView };
 
@@ -79,7 +80,9 @@ function FooterNavLink({
 
 export function Footer({ onNavigate, currentView = "dashboard" }: FooterProps) {
   const { isAdmin } = useAuth();
-  const currentYear = new Date().getFullYear();
+  // JST year: the app calendar is JST-based, so the footer year must not
+  // diverge from it around New Year in timezones west of JST.
+  const currentYear = Number(jstDateString().slice(0, 4));
 
   return (
     <footer className="app-footer">

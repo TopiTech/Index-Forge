@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, Tag, Badge, SearchInput } from "./ui";
 import { ChevronDown, Layers, CheckCircle2, Plus, Trash2, UserCheck } from "lucide-react";
@@ -30,6 +30,13 @@ export function IndexSelector({
   const [isExpanded, setIsExpanded] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<CustomIndex | null>(null);
   const [deletingIndex, setDeletingIndex] = useState(false);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const filteredIndices = useMemo(() => {
     if (!search.trim()) return indices;
@@ -332,6 +339,7 @@ export function IndexSelector({
           setDeletingIndex(true);
           try {
             const result = await onDeleteIndex(deleteTarget.id);
+            if (!isMountedRef.current) return;
             if (!result.ok) {
               toastError(result.error || "指数の削除に失敗しました");
               return;
@@ -340,9 +348,13 @@ export function IndexSelector({
             setDeleteTarget(null);
             success(`指数「${name}」を削除しました`);
           } catch (err) {
-            toastError(err instanceof Error ? err.message : "指数の削除に失敗しました");
+            if (isMountedRef.current) {
+              toastError(err instanceof Error ? err.message : "指数の削除に失敗しました");
+            }
           } finally {
-            setDeletingIndex(false);
+            if (isMountedRef.current) {
+              setDeletingIndex(false);
+            }
           }
         }}
       />

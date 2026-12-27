@@ -369,6 +369,7 @@ describe("Comprehensive Goal Resolution: Password Privilege Escalation Protectio
           "x-auth-password": TEST_ADMIN_PASSWORD,
         },
         body: JSON.stringify({
+          currentPassword: TEST_ADMIN_PASSWORD,
           newPassword: "user-secret-12345",
         }),
       }),
@@ -391,6 +392,7 @@ describe("Comprehensive Goal Resolution: Password Privilege Escalation Protectio
           "x-auth-password": TEST_ADMIN_PASSWORD,
         },
         body: JSON.stringify({
+          currentPassword: TEST_ADMIN_PASSWORD,
           newPassword: "brand-new-admin-password-999",
         }),
       }),

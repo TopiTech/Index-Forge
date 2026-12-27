@@ -17,6 +17,7 @@
 
 import { isValidTicker } from "./apiContract";
 import { MAX_CACHE_CLOCK_SKEW_SECONDS } from "./marketCache";
+import { normalizeTicker } from "./yahooSymbol";
 
 /** localStorage key holding the per-ticker "last synced" timestamps. */
 export const SYNC_STORAGE_KEY = "osi_stock_sync_cache";
@@ -42,7 +43,7 @@ export const SYNC_CACHE_MAX_CLOCK_SKEW_MS = MAX_CACHE_CLOCK_SKEW_SECONDS * 1000;
  * can be written can always be read back.
  */
 function normalizeSyncCacheTicker(value: string): string | null {
-  const normalized = value.trim().toUpperCase();
+  const normalized = normalizeTicker(value);
   return isValidTicker(normalized) ? normalized : null;
 }
 

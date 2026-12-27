@@ -293,7 +293,7 @@ describe("Cloudflare Quota Savings: No-Op Write Skip on Identical Price Data", (
     const res = await worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
-        headers: { "cf-connecting-ip": "1.2.3.4" },
+        headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4" },
         body: JSON.stringify({ tickers: ["7203"] }),
       }),
       asWorkerEnv(env),
@@ -345,7 +345,7 @@ describe("Cloudflare Quota Savings: No-Op Write Skip on Identical Price Data", (
     const res = await worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
-        headers: { "cf-connecting-ip": "1.2.3.4" },
+        headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4" },
         body: JSON.stringify({ tickers: ["7203"] }),
       }),
       asWorkerEnv(env),
@@ -624,7 +624,7 @@ describe("Cloudflare Quota Savings: In-Memory Rate Limiting for High-Frequency E
   it("never executes D1 INSERT/UPDATE rate_limits writes for /api/snapshot requests", async () => {
     const env = createSavingsTestEnv();
     const req = new Request("http://localhost/api/snapshot?symbol=%5EN225", {
-      headers: { "cf-connecting-ip": "1.2.3.4" },
+      headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4" },
     });
 
     const res = await worker.fetch(req, asWorkerEnv(env));
@@ -669,7 +669,7 @@ describe("Cloudflare Quota Savings: In-Memory Rate Limiting for High-Frequency E
     const env = createSavingsTestEnv();
     const makeReq = () =>
       new Request("http://localhost/api/snapshot?symbol=%5EN225", {
-        headers: { "cf-connecting-ip": "5.6.7.8" },
+        headers: { "content-type": "application/json", "cf-connecting-ip": "5.6.7.8" },
       });
 
     // Send 60 requests: all admitted in memory

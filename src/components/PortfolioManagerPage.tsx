@@ -23,7 +23,7 @@ import {
   Shield,
   User,
 } from "lucide-react";
-import { useAuth } from "../hooks/useAuth";
+import { useAuth, type AuthAttemptResult } from "../hooks/useAuth";
 import { useLockoutCountdown } from "../hooks/useLockoutCountdown";
 import { useTurnstileConfig } from "../hooks/useTurnstileConfig";
 import { ModalBase } from "./ModalBase";
@@ -336,8 +336,18 @@ export function PortfolioManagerPage({
 
   useEffect(() => {
     if (isAuthTransitionRef.current) {
-      isAuthTransitionRef.current = false;
-      return;
+      // Reset after this commit's save effects have run. Microtasks drain
+      // before React commits the follow-up render that carries the loaded
+      // positions, so a microtask reset could clear the flag early and let
+      // the save effects rewrite the loaded state. A macrotask (setTimeout 0)
+      // runs after that commit, and the equality guard in the save effects
+      // still prevents a redundant write in between. When the auth transition
+      // loads identical arrays (empty -> empty) this is the only reset path,
+      // so the flag can never wedge and swallow the first real edit.
+      const timer = setTimeout(() => {
+        isAuthTransitionRef.current = false;
+      }, 0);
+      return () => clearTimeout(timer);
     }
   }, [positions, watchlist]);
 
@@ -393,11 +403,26 @@ export function PortfolioManagerPage({
 
       setAuthError(null);
       setIsSubmittingAuth(true);
-      const res = await adminLogin(
-        trimmed,
-        authSecretCode.normalize("NFC").trim(),
-        turnstileToken.trim(),
-      );
+      let res: AuthAttemptResult;
+      try {
+        res = await adminLogin(
+          trimmed,
+          authSecretCode.normalize("NFC").trim(),
+          turnstileToken.trim(),
+        );
+      } catch (loginErr) {
+        // A rejected login (network abort, non-JSON 5xx) must not strand the
+        // form in the authenticating state: surface the failure and reset.
+        if (mountedRef.current) {
+          setIsSubmittingAuth(false);
+          setAuthError(
+            loginErr instanceof Error
+              ? loginErr.message
+              : "ログイン処理に失敗しました。時間をおいて再試行してください",
+          );
+        }
+        return;
+      }
       if (!mountedRef.current) return;
       setIsSubmittingAuth(false);
 
@@ -436,7 +461,20 @@ export function PortfolioManagerPage({
 
       setAuthError(null);
       setIsSubmittingAuth(true);
-      const res = await login(trimmed);
+      let res: AuthAttemptResult;
+      try {
+        res = await login(trimmed);
+      } catch (loginErr) {
+        if (mountedRef.current) {
+          setIsSubmittingAuth(false);
+          setAuthError(
+            loginErr instanceof Error
+              ? loginErr.message
+              : "ログイン処理に失敗しました。時間をおいて再試行してください",
+          );
+        }
+        return;
+      }
       if (!mountedRef.current) return;
       setIsSubmittingAuth(false);
       if (res.ok) {
@@ -1109,7 +1147,7 @@ export function PortfolioManagerPage({
                     <div style={{ position: "relative" }}>
                       <input
                         id="portfolio-secret-code-input"
-                        type="text"
+                        type={showSecretCode ? "text" : "password"}
                         inputMode="text"
                         lang="ja"
                         autoComplete="off"

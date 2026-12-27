@@ -131,7 +131,7 @@ export function getTradingViewWebUrl(ticker: string, market?: string): string {
   // 2. Colon-prefixed symbols (e.g. "TSE:7203", "INDEX:NKY", "FOREXCOM:SPXUSD") -> convert ":" to "-"
   if (clean.includes(":")) {
     const slug = clean.replace(":", "-");
-    return `https://jp.tradingview.com/symbols/${slug}/`;
+    return `https://jp.tradingview.com/symbols/${encodeURIComponent(slug)}/`;
   }
 
   // 3. Tokyo Stock Exchange equities (digits like "7203", "7203.T", "130A")
@@ -142,14 +142,14 @@ export function getTradingViewWebUrl(ticker: string, market?: string): string {
 
   // 4. US equities
   if (market === "US" || /^[A-Z]{1,6}$/.test(clean)) {
-    return `https://jp.tradingview.com/symbols/${clean}/`;
+    return `https://jp.tradingview.com/symbols/${encodeURIComponent(clean)}/`;
   }
 
   // 5. Fallback via symbol resolver
   const resolved = resolveTradingViewSymbol(clean, market === "US");
   if (resolved.symbol) {
     const slug = resolved.symbol.replace(":", "-");
-    return `https://jp.tradingview.com/symbols/${slug}/`;
+    return `https://jp.tradingview.com/symbols/${encodeURIComponent(slug)}/`;
   }
 
   return `https://jp.tradingview.com/symbols/${encodeURIComponent(clean)}/`;

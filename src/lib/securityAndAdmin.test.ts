@@ -437,7 +437,10 @@ describe("Security and Admin Regression Tests", () => {
         "Content-Type": "application/json",
         "x-auth-password": TEST_ADMIN_PASSWORD,
       },
-      body: JSON.stringify({ newPassword: "SuperSecretPassword2026!" }),
+      body: JSON.stringify({
+        currentPassword: TEST_ADMIN_PASSWORD,
+        newPassword: "SuperSecretPassword2026!",
+      }),
     });
 
     const changeRes = await worker.fetch(changeReq, env as any);

@@ -82,7 +82,7 @@ describe("TradingView Widget & Chart Modal Stability Enhancements", () => {
 
     it("clamps dimensions safely when restoring from maximize mode", () => {
       expect(tsx).toContain("preMaximizedSizeRef.current");
-      expect(tsx).toContain("Math.min(maxW, Math.max(minW, preMaximizedSizeRef.current.width))");
+      expect(tsx).toContain("Math.min(maxW, Math.max(minW, savedSize.width))");
     });
   });
 

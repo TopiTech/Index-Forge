@@ -54,13 +54,13 @@ describe("regression: worker API contract", () => {
       workerSrc.indexOf('url.pathname === "/api/indices" && request.method === "POST"'),
       workerSrc.indexOf('url.pathname === "/api/indices" && request.method === "POST"') + 500,
     );
-    expect(postIndicesBlock).toContain('checkRateLimit(env, ip, "indices")');
+    expect(postIndicesBlock).toContain('checkRateLimit(env, ip, "indices", RATE_LIMIT_MAX, true, ctx)');
 
     const deleteIndicesBlock = workerSrc.slice(
       workerSrc.indexOf('url.pathname === "/api/indices" && request.method === "DELETE"'),
       workerSrc.indexOf('url.pathname === "/api/indices" && request.method === "DELETE"') + 500,
     );
-    expect(deleteIndicesBlock).toContain('checkRateLimit(env, ip, "indices")');
+    expect(deleteIndicesBlock).toContain('checkRateLimit(env, ip, "indices", RATE_LIMIT_MAX, true, ctx)');
   });
 
   it("R6: POST /api/indices rejects an owner token longer than the contract limit", async () => {

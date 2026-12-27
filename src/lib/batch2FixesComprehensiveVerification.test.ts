@@ -184,6 +184,7 @@ describe("Batch 2 Comprehensive Fixes Verification Suite", () => {
           "x-admin-key": TEST_ADMIN_KEY,
         },
         body: JSON.stringify({
+          currentPassword: TEST_ADMIN_KEY,
           newPassword: "BrandNewMasterPassword123!",
         }),
       });

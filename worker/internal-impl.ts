@@ -1574,9 +1574,9 @@ export async function purgeExpiredSecurityRows(
   env: Env,
   now: number = Math.floor(Date.now() / 1000),
 ): Promise<void> {
-  const syncQuotaCutoffDay = new Date(now * 1000 - SYNC_QUOTA_RETENTION_DAYS * 86400 * 1000)
-    .toISOString()
-    .slice(0, 10);
+  const syncQuotaCutoffDay = jstDateString(
+    new Date(now * 1000 - SYNC_QUOTA_RETENTION_DAYS * 86400 * 1000),
+  );
   const jobs: { sql: string; params: (number | string)[]; table: string }[] = [
     {
       table: "rate_limits",
@@ -2648,6 +2648,16 @@ export function isPriceCacheFresh(nowSec: number, lastSyncedSec: number): boolea
 export async function generateETag(content: string): Promise<string> {
   const hash = await hashToken(content);
   return `"${hash.slice(0, 16)}"`;
+}
+
+/**
+ * Full-length SHA-256 fingerprint for cache keys. The 64-bit truncated ETag
+ * above is fine as an HTTP validator but must not double as a cache key: a
+ * collision would serve one basket's calculate payload for another. Keys use
+ * the full digest; only the ETag header stays truncated.
+ */
+export async function generateCacheFingerprint(content: string): Promise<string> {
+  return hashToken(content);
 }
 
 /**
@@ -4850,6 +4860,28 @@ export async function fetchLiveScreenerUniverse(
   return universe;
 }
 
+/**
+ * Parse the `isActive` flag accepted by PUT /api/admin/passwords. Only the
+ * documented enum is accepted; anything else (objects, arrays, arbitrary
+ * strings) is rejected instead of being coerced through `Boolean(...)`, which
+ * silently activated accounts for payloads such as `{}`.
+ */
+export function parseActiveFlag(raw: unknown): boolean | null {
+  if (typeof raw === "boolean") return raw;
+  if (typeof raw === "number") {
+    if (raw === 0) return false;
+    if (raw === 1) return true;
+    return null;
+  }
+  if (typeof raw === "string") {
+    const normalized = raw.trim().toLowerCase();
+    if (normalized === "1" || normalized === "true") return true;
+    if (normalized === "0" || normalized === "false") return false;
+    return null;
+  }
+  return null;
+}
+
 function parseOptionalPositiveIntLimit(
   raw: unknown,
   max: number,
@@ -6000,6 +6032,20 @@ export async function parseJsonBody(
   request: Request,
 ): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; response: Response }> {
   try {
+    // Reject non-JSON content types before reading the body. Without this, a
+    // cross-site "simple request" (no preflight) can drive state-changing
+    // POSTs such as the unauthenticated /api/sync-prices: the attacker cannot
+    // read the response, but the Yahoo fetches and D1 writes still happen.
+    // A missing Content-Type also fails closed; every legitimate client sends
+    // application/json (with an optional charset parameter).
+    const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
+    const mediaType = contentType.split(";")[0]?.trim() ?? "";
+    if (mediaType !== "application/json") {
+      return {
+        ok: false,
+        response: json({ error: UNSUPPORTED_CONTENT_TYPE_MESSAGE }, 415, request),
+      };
+    }
     // Check Content-Length header to reject oversized payloads early
     const contentLength = request.headers.get("content-length");
     if (
@@ -6072,6 +6118,8 @@ export const INTERNAL_SERVER_ERROR_MESSAGE =
 export const REQUEST_BODY_TOO_LARGE_MESSAGE =
   "リクエストが大きすぎます。銘柄数や説明文を減らして再試行してください。";
 export const INVALID_JSON_BODY_MESSAGE = "リクエストの形式が正しくありません。";
+export const UNSUPPORTED_CONTENT_TYPE_MESSAGE =
+  "リクエストは application/json 形式で送信してください。";
 export const INVALID_JSON_OBJECT_MESSAGE = "リクエストはオブジェクト形式で送信してください。";
 export const METHOD_NOT_ALLOWED_GET_MESSAGE =
   "このエンドポイントではGETメソッドのみ利用できます。";
@@ -6965,7 +7013,10 @@ export default {
                   isTargetAdmin = true;
                 }
               } catch {
-                // If query fails or column is missing, fall back to role value
+                // Fail closed: without the existing role we cannot tell whether
+                // this password belongs to an administrator, so the collision
+                // check below would silently pass an admin colliding password.
+                return json({ error: AUTH_SERVICE_UNAVAILABLE_MESSAGE }, 503, request);
               }
             }
             if (collision.isAdminCollision || (isTargetAdmin && collision.hasCollision)) {
@@ -7012,14 +7063,14 @@ export default {
             clauses.push({ sql: "role = ?", params: [role], column: "role" });
           }
           if (activeInput !== undefined) {
-            const active =
-              typeof activeInput === "boolean"
-                ? activeInput
-                : typeof activeInput === "number"
-                  ? activeInput !== 0
-                  : typeof activeInput === "string"
-                    ? activeInput.trim().toLowerCase() !== "false" && activeInput.trim() !== "0" && activeInput.trim() !== ""
-                    : Boolean(activeInput);
+            const active = parseActiveFlag(activeInput);
+            if (active === null) {
+              return json(
+                { error: "有効フラグは true/false のいずれかで指定してください" },
+                400,
+                request,
+              );
+            }
             clauses.push({ sql: "is_active = ?", params: [active ? 1 : 0], column: "is_active" });
           }
 
@@ -7170,16 +7221,20 @@ export default {
           }
           const currentPassword =
             typeof parsed.body.currentPassword === "string" ? parsed.body.currentPassword.trim() : "";
-          if (currentPassword) {
-            const currentAuth = await authenticatePassword(request, env, currentPassword, "auth-api", ctx);
-            const authFailure = passwordAuthFailureResponse(
-              currentAuth,
-              request,
-              "現在の管理者パスワードが正しくありません",
-              currentAuth.authenticated && currentAuth.id === "admin-master",
-            );
-            if (authFailure) return authFailure;
+          // Step-up verification is mandatory, mirroring the secret-code
+          // rotation endpoint: possession of an admin session alone must not
+          // suffice to replace the master password.
+          if (!currentPassword) {
+            return json({ error: "現在の管理者パスワードを入力してください" }, 400, request);
           }
+          const currentAuth = await authenticatePassword(request, env, currentPassword, "auth-api", ctx);
+          const authFailure = passwordAuthFailureResponse(
+            currentAuth,
+            request,
+            "現在の管理者パスワードが正しくありません",
+            currentAuth.authenticated && currentAuth.id === "admin-master",
+          );
+          if (authFailure) return authFailure;
 
           await ensurePasswordTable(env);
           const collision = await findPasswordCollision(env, newPassword, "admin-master");
@@ -7443,13 +7498,14 @@ export default {
 
         if (request.method === "POST") {
         try {
+          await ensurePasswordTable(env);
           const ip = getClientIp(request);
           const allowed = await checkRateLimit(
             env,
             ip,
             "indices-stock",
             RATE_LIMIT_MAX,
-            false,
+            true,
             ctx,
           );
           if (!allowed) {
@@ -7745,13 +7801,14 @@ export default {
       // 構成銘柄の個別削除 (パスワード認証)
       if (request.method === "DELETE") {
         try {
+          await ensurePasswordTable(env);
           const ip = getClientIp(request);
           const allowed = await checkRateLimit(
             env,
             ip,
             "indices-stock",
             RATE_LIMIT_MAX,
-            false,
+            true,
             ctx,
           );
           if (!allowed) {
@@ -8704,8 +8761,12 @@ export default {
       // 指数の新規登録・更新 (D1への永続化 + 作成者権限チェック)
       if (url.pathname === "/api/indices" && request.method === "POST") {
         try {
+          // Bootstrap before the fail-closed limiter: on a fresh database the
+          // rate_limits INSERT would throw and lock every mutation out with a
+          // misleading 429 (the authenticatePassword pattern).
+          await ensurePasswordTable(env);
           const ip = getClientIp(request);
-          const allowed = await checkRateLimit(env, ip, "indices");
+          const allowed = await checkRateLimit(env, ip, "indices", RATE_LIMIT_MAX, true, ctx);
           if (!allowed) {
             return json({ error: RATE_LIMIT_ERROR_MESSAGE }, 429, request);
           }
@@ -9271,8 +9332,9 @@ export default {
       // 指数の削除 (作成者認証付き)
       if (url.pathname === "/api/indices" && request.method === "DELETE") {
         try {
+          await ensurePasswordTable(env);
           const ip = getClientIp(request);
-          const allowed = await checkRateLimit(env, ip, "indices");
+          const allowed = await checkRateLimit(env, ip, "indices", RATE_LIMIT_MAX, true, ctx);
           if (!allowed) {
             return json({ error: RATE_LIMIT_ERROR_MESSAGE }, 429, request);
           }
@@ -9488,7 +9550,7 @@ export default {
           // stays within the budget, so a rejected request leaves the counter
           // untouched.
           if (toFetch.length > 0) {
-            const quotaDay = new Date().toISOString().slice(0, 10);
+            const quotaDay = jstDateString(new Date());
             try {
               const quotaResult = await env.DB.prepare(
                 `INSERT INTO sync_quota (ip, day, tickers) VALUES (?, ?, ?)
@@ -9689,21 +9751,56 @@ export default {
                 }
 
                 if (wroteSeries) {
-                  try {
-                    await env.DB.prepare("DELETE FROM stock_prices WHERE ticker = ?")
-                      .bind(item.ticker)
-                      .run();
-                  } catch (cleanupErr: unknown) {
-                    if (!isMissingTableError(cleanupErr, "stock_prices")) throw cleanupErr;
-                  }
-                  try {
-                    await env.DB.prepare(
+                  // Legacy cleanup + log write: prefer one batch so the pair
+                  // is atomic. Environments without a working batch (mock or
+                  // partially migrated doubles) fall back to sequential runs
+                  // with the same missing-table tolerance as before; a batch
+                  // that rejects for a missing optional table is retried with
+                  // only the supported statements.
+                  const cleanupStatements: D1PreparedStatement[] = [
+                    env.DB.prepare("DELETE FROM stock_prices WHERE ticker = ?").bind(item.ticker),
+                    env.DB.prepare(
                       "INSERT OR REPLACE INTO sync_logs (ticker, last_synced_at) VALUES (?, ?)",
-                    )
-                      .bind(item.ticker, now)
-                      .run();
-                  } catch (logErr: unknown) {
-                    if (!isMissingTableError(logErr, "sync_logs")) throw logErr;
+                    ).bind(item.ticker, now),
+                  ];
+                  const cleanupTables = ["stock_prices", "sync_logs"] as const;
+                  let cleaned = false;
+                  if (typeof env.DB.batch === "function") {
+                    try {
+                      await env.DB.batch(cleanupStatements);
+                      cleaned = true;
+                    } catch (batchCleanupErr: unknown) {
+                      const missingStockPrices = isMissingTableError(batchCleanupErr, "stock_prices");
+                      const missingSyncLogs = isMissingTableError(batchCleanupErr, "sync_logs");
+                      const missingSeries = isMissingTableError(batchCleanupErr, "stock_series");
+                      if (!missingStockPrices && !missingSyncLogs && !missingSeries) {
+                        throw batchCleanupErr;
+                      }
+                      const supported = cleanupStatements.filter((_, index) => {
+                        const table = cleanupTables[index];
+                        if (table === "stock_prices") return !missingStockPrices;
+                        return !missingSyncLogs;
+                      });
+                      if (supported.length > 0) {
+                        try {
+                          await env.DB.batch(supported);
+                          cleaned = true;
+                        } catch (retryErr: unknown) {
+                          if (!isMissingTableError(retryErr, "stock_prices") && !isMissingTableError(retryErr, "sync_logs") && !isMissingTableError(retryErr, "stock_series")) {
+                            throw retryErr;
+                          }
+                        }
+                      }
+                    }
+                  }
+                  if (!cleaned) {
+                    for (let i = 0; i < cleanupStatements.length; i++) {
+                      try {
+                        await cleanupStatements[i].run();
+                      } catch (cleanupErr: unknown) {
+                        if (!isMissingTableError(cleanupErr, cleanupTables[i])) throw cleanupErr;
+                      }
+                    }
                   }
                 } else {
                   // Fallback for an unmigrated database: use legacy chunked stock_prices.
@@ -9722,20 +9819,49 @@ export default {
                       ).bind(...params),
                     );
                   }
+                  const legacyStatements: D1PreparedStatement[] = [
+                    env.DB.prepare("DELETE FROM stock_prices WHERE ticker = ?").bind(item.ticker),
+                    ...insertStatements,
+                    env.DB.prepare(
+                      "INSERT OR REPLACE INTO sync_logs (ticker, last_synced_at) VALUES (?, ?)",
+                    ).bind(item.ticker, now),
+                  ];
                   try {
-                    await env.DB.batch([
-                      env.DB.prepare("DELETE FROM stock_prices WHERE ticker = ?").bind(item.ticker),
-                      ...insertStatements,
-                      env.DB.prepare(
-                        "INSERT OR REPLACE INTO sync_logs (ticker, last_synced_at) VALUES (?, ?)",
-                      ).bind(item.ticker, now),
-                    ]);
+                    if (typeof env.DB.batch !== "function") throw new Error("DB.batch unavailable");
+                    await env.DB.batch(legacyStatements);
                   } catch (fallbackErr: unknown) {
-                    if (isMissingTableError(fallbackErr, "sync_logs")) {
-                      await env.DB.batch([
-                        env.DB.prepare("DELETE FROM stock_prices WHERE ticker = ?").bind(item.ticker),
-                        ...insertStatements,
-                      ]);
+                    const batchUnavailable = fallbackErr instanceof Error && fallbackErr.message === "DB.batch unavailable";
+                    if (batchUnavailable) {
+                      // Sequential fallback (unmigrated/mock doubles): run in
+                      // order, tolerating missing optional tables. The DELETE
+                      // must precede the INSERTs so a retried sync converges.
+                      for (const stmt of legacyStatements) {
+                        try {
+                          await stmt.run();
+                        } catch (runErr: unknown) {
+                          if (!isMissingTableError(runErr, "stock_prices") && !isMissingTableError(runErr, "sync_logs") && !isMissingTableError(runErr, "stock_series")) {
+                            throw runErr;
+                          }
+                        }
+                      }
+                    } else if (isMissingTableError(fallbackErr, "sync_logs")) {
+                      const withoutLog = legacyStatements.slice(0, -1);
+                      try {
+                        await env.DB.batch(withoutLog);
+                      } catch (retryErr: unknown) {
+                        if (!isMissingTableError(retryErr, "stock_prices") && !isMissingTableError(retryErr, "stock_series")) {
+                          throw retryErr;
+                        }
+                        for (const stmt of withoutLog) {
+                          try {
+                            await stmt.run();
+                          } catch (runErr: unknown) {
+                            if (!isMissingTableError(runErr, "stock_prices") && !isMissingTableError(runErr, "stock_series")) {
+                              throw runErr;
+                            }
+                          }
+                        }
+                      }
                     } else {
                       throw fallbackErr;
                     }
@@ -9815,8 +9941,9 @@ export default {
           // The response contains the full basket and stock metadata, not only
           // numerical values. Include every response-affecting basket field in
           // the cache fingerprint so a renamed ticker/theme never receives a
-          // stale payload from a previous calculation.
-          const calcCacheFingerprint = await generateETag(
+          // stale payload from a previous calculation. The fingerprint uses
+          // the full SHA-256 digest, not the truncated HTTP ETag form.
+          const calcCacheFingerprint = await generateCacheFingerprint(
             JSON.stringify({
               baseValue,
               basket: validatedBasket,
@@ -10015,6 +10142,9 @@ export default {
     const now = Math.floor((controller?.scheduledTime || Date.now()) / 1000);
     const purgeTask = purgeExpiredSecurityRows(env, now).catch((err) => {
       console.error("Scheduled purgeExpiredSecurityRows failed:", err);
+      // Rethrow so the platform records the invocation as failed instead of
+      // reporting a swallowed success; the daily cadence retries tomorrow.
+      throw err;
     });
 
     if (ctx && typeof ctx.waitUntil === "function") {

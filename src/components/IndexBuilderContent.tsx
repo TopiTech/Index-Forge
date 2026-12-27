@@ -631,8 +631,9 @@ export function IndexBuilderContent({
         textarea.style.opacity = "0";
         document.body.appendChild(textarea);
         textarea.select();
-        document.execCommand("copy");
+        const copied = document.execCommand("copy");
         document.body.removeChild(textarea);
+        if (!copied) throw new Error("Clipboard copy was rejected by the browser");
       }
       toastSuccess("指数設定（JSON）をクリップボードにコピーしました");
     } catch (err) {

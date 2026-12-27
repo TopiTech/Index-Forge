@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, Suspense, lazy } from "react";
+import { useState, useMemo, useRef, useEffect, Suspense, lazy } from "react";
 import { motion } from "framer-motion";
 import { Card, Tag, SearchInput } from "./ui";
 import {
@@ -123,6 +123,13 @@ export function ConstituentsTable({
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isAddStockModalOpen, setIsAddStockModalOpen] = useState(false);
   const pendingAddAfterAuthRef = useRef(false);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
   const [pendingDeleteStock, setPendingDeleteStock] = useState<{
     ticker: string;
     name: string;
@@ -162,6 +169,7 @@ export function ConstituentsTable({
       setDeletingStock(true);
       try {
         const res = await onRemoveStock(ticker);
+        if (!isMountedRef.current) return;
         if (!res.ok) {
           setTableError(res.error || "銘柄の削除に失敗しました");
           toastError(res.error || "銘柄の削除に失敗しました");

@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AlertTriangle, AlertCircle } from "lucide-react";
 import { ModalBase } from "./ModalBase";
 
@@ -27,9 +27,33 @@ export function ConfirmModal({
 }: ConfirmModalProps) {
   const confirmBtnRef = useRef<HTMLButtonElement>(null);
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const descriptionId = `confirm-description-${useId().replace(/:/g, "")}`;
+  const isBusy = busy || loading;
   const handleClose = () => {
-    if (!loading) onClose();
+    if (!isBusy) onClose();
+  };
+  // A failed attempt's error must not greet the next confirmation: the
+  // instance stays mounted while parents swap targets behind `isOpen`.
+  useEffect(() => {
+    if (isOpen) setConfirmError(null);
+  }, [isOpen]);
+  const handleConfirm = async () => {
+    if (isBusy) return;
+    setBusy(true);
+    setConfirmError(null);
+    try {
+      await onConfirm();
+    } catch (err) {
+      // Never let a rejected confirmation become an unhandled rejection with
+      // the dialog silently stuck: keep the dialog open and say why.
+      setConfirmError(
+        err instanceof Error ? err.message : "処理に失敗しました。もう一度お試しください。",
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   const isDanger = variant === "danger";
@@ -58,7 +82,7 @@ export function ConfirmModal({
             type="button"
             className="btn btn-sm btn-outline"
             onClick={handleClose}
-            disabled={loading}
+            disabled={isBusy}
           >
             {cancelText}
           </button>
@@ -66,21 +90,24 @@ export function ConfirmModal({
             ref={confirmBtnRef}
             type="button"
             className={`btn btn-sm ${isDanger ? "btn-danger" : "btn-default"}`}
-            onClick={async () => {
-              await onConfirm();
-            }}
-            disabled={loading}
+            onClick={handleConfirm}
+            disabled={isBusy}
             style={{
               background: isDanger ? "var(--neon-red)" : undefined,
               color: isDanger ? "#ffffff" : undefined,
               border: "none",
             }}
           >
-            {loading ? "処理中..." : confirmText}
+            {isBusy ? "処理中..." : confirmText}
           </button>
         </div>
       }
     >
+      {confirmError && (
+        <p role="alert" className="tiny" style={{ color: "var(--color-negative, #f43f5e)", marginBottom: 8 }}>
+          {confirmError}
+        </p>
+      )}
       <p
         id={descriptionId}
         style={{

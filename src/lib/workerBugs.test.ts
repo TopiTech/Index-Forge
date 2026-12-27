@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import worker from "../../worker/index";
 import { SYNC_DAILY_TICKER_BUDGET, resetSyncFailureState } from "../../worker/internal";
+import { jstDateString } from "./marketCache";
 
 const workerSrc = readFileSync(resolve(process.cwd(), "worker/internal-impl.ts"), "utf-8");
 
@@ -178,7 +179,7 @@ describe("worker: failed Yahoo synchronization backoff", () => {
     const env = createStatefulEnv();
     const req = new Request("http://localhost/api/sync-prices", {
       method: "POST",
-      headers: { "cf-connecting-ip": "1.2.3.4" },
+      headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4" },
       body: JSON.stringify({ tickers: ["7203"] }),
     });
 
@@ -199,7 +200,7 @@ describe("worker: failed Yahoo synchronization backoff", () => {
     const res2 = await worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
-        headers: { "cf-connecting-ip": "1.2.3.4" },
+        headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4" },
         body: JSON.stringify({ tickers: ["7203"] }),
       }),
       env as any,
@@ -220,7 +221,7 @@ describe("worker: failed Yahoo synchronization backoff", () => {
     const env = createStatefulEnv();
     const request = () => new Request("http://localhost/api/sync-prices", {
       method: "POST",
-      headers: { "cf-connecting-ip": "1.2.3.5" },
+      headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.5" },
       body: JSON.stringify({ tickers: ["7203"] }),
     });
 
@@ -254,7 +255,7 @@ describe("worker: failed Yahoo synchronization backoff", () => {
     const res = await worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
-        headers: { "cf-connecting-ip": "15.15.15.15" },
+        headers: { "content-type": "application/json", "cf-connecting-ip": "15.15.15.15" },
         body: JSON.stringify({ tickers: ["7203"] }),
       }),
       env as any,
@@ -272,7 +273,7 @@ describe("worker: failed Yahoo synchronization backoff", () => {
     // SEC-11: the request rate limiter only caps the number of requests, so
     // the endpoint also charges a daily ticker budget per IP.
     const env = createStatefulEnv();
-    const day = new Date().toISOString().slice(0, 10);
+    const day = jstDateString(new Date());
     env._syncQuota.set(`13.13.13.13::${day}`, SYNC_DAILY_TICKER_BUDGET);
 
     globalThis.fetch = vi.fn().mockResolvedValue(
@@ -285,7 +286,7 @@ describe("worker: failed Yahoo synchronization backoff", () => {
     const res = await worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
-        headers: { "cf-connecting-ip": "13.13.13.13" },
+        headers: { "content-type": "application/json", "cf-connecting-ip": "13.13.13.13" },
         body: JSON.stringify({ tickers: ["7203"] }),
       }),
       env as any,
@@ -317,7 +318,7 @@ describe("worker: failed Yahoo synchronization backoff", () => {
     const res = await worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
-        headers: { "cf-connecting-ip": "15.15.15.15" },
+        headers: { "content-type": "application/json", "cf-connecting-ip": "15.15.15.15" },
         body: JSON.stringify({ tickers: ["7203"] }),
       }),
       env as any,
@@ -333,7 +334,7 @@ describe("worker: failed Yahoo synchronization backoff", () => {
     // whose tickers are all fresh performs no external call and must not
     // consume the daily allowance.
     const env = createStatefulEnv();
-    const day = new Date().toISOString().slice(0, 10);
+    const day = jstDateString(new Date());
     env._syncQuota.set(`14.14.14.14::${day}`, 10);
     env._syncLogs.set("7203", { ticker: "7203", last_synced_at: Math.floor(Date.now() / 1000) });
 
@@ -347,7 +348,7 @@ describe("worker: failed Yahoo synchronization backoff", () => {
     const res = await worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
-        headers: { "cf-connecting-ip": "14.14.14.14" },
+        headers: { "content-type": "application/json", "cf-connecting-ip": "14.14.14.14" },
         body: JSON.stringify({ tickers: ["7203"] }),
       }),
       env as any,
@@ -391,7 +392,7 @@ describe("worker: R2 fetch timeout on Yahoo Finance", () => {
     const env = createStatefulEnv();
     const req = new Request("http://localhost/api/sync-prices", {
       method: "POST",
-      headers: { "cf-connecting-ip": "5.6.7.8" },
+      headers: { "content-type": "application/json", "cf-connecting-ip": "5.6.7.8" },
       // A ticker that is not inside the in-memory failure back-off of the
       // other suites in this file: a backed-off ticker never reaches Yahoo,
       // so no fetch would be issued for it.
@@ -453,7 +454,7 @@ describe("worker: R3 checkRateLimit first-window race", () => {
       worker.fetch(
         new Request("http://localhost/api/sync-prices", {
           method: "POST",
-          headers: { "cf-connecting-ip": "9.9.9.9" },
+          headers: { "content-type": "application/json", "cf-connecting-ip": "9.9.9.9" },
           body: JSON.stringify({ tickers: ["7203"] }),
         }),
         env as any,
@@ -505,7 +506,7 @@ describe("worker: R5 rate limit counter resets after window expires", () => {
     const res = await worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
-        headers: { "cf-connecting-ip": "10.0.0.1" },
+        headers: { "content-type": "application/json", "cf-connecting-ip": "10.0.0.1" },
         body: JSON.stringify({ tickers: ["7203"] }),
       }),
       env as any,
@@ -532,7 +533,7 @@ describe("worker: R6 atomic rate-limit reservation", () => {
     const makeRequest = () => worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
-        headers: { "cf-connecting-ip": "10.0.0.2" },
+        headers: { "content-type": "application/json", "cf-connecting-ip": "10.0.0.2" },
         // An empty array avoids Yahoo calls; a 400 proves the rate-limit slot
         // was reserved before payload validation.
         body: JSON.stringify({ tickers: [] }),
@@ -582,7 +583,7 @@ describe("worker: R4 sync-prices replaces stale stock_prices", () => {
 
     const req = new Request("http://localhost/api/sync-prices", {
       method: "POST",
-      headers: { "cf-connecting-ip": "1.2.3.4", "x-auth-password": "test-admin-password" },
+      headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4", "x-auth-password": "test-admin-password" },
       body: JSON.stringify({ tickers: ["7203"], force: true }),
     });
 
@@ -609,7 +610,7 @@ describe("worker: sync-prices request guardrails", () => {
     const res = await worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
-        headers: { "cf-connecting-ip": "11.11.11.11" },
+        headers: { "content-type": "application/json", "cf-connecting-ip": "11.11.11.11" },
         body: JSON.stringify({ tickers }),
       }),
       env as any,
@@ -626,7 +627,7 @@ describe("worker: sync-prices request guardrails", () => {
     const res = await worker.fetch(
       new Request("http://localhost/api/sync-prices", {
         method: "POST",
-        headers: { "cf-connecting-ip": "12.12.12.12" },
+        headers: { "content-type": "application/json", "cf-connecting-ip": "12.12.12.12" },
         body: JSON.stringify({ tickers: ["7203"], force: true }),
       }),
       env as any,

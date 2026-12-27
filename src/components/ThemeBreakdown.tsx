@@ -87,7 +87,7 @@ export function ThemeBreakdown({
               whiteSpace: "nowrap",
               minWidth: t.weight > 0 ? 2 : 0,
             }}
-            title={`${t.theme}: ${t.weight.toFixed(1)}% (${t.count}銘柄)`}
+            title={`${t.theme}: ${Number.isFinite(t.weight) ? t.weight.toFixed(1) : "---"}% (${t.count}銘柄)`}
           />
         ))}
       </div>
@@ -105,7 +105,7 @@ export function ThemeBreakdown({
               className={`theme-chip ${isSelected ? "active" : ""}`}
               onClick={() => onSelectTheme(isSelected ? null : t.theme)}
               aria-pressed={isSelected}
-              aria-label={`テーマ ${t.theme} 構成比率 ${t.weight.toFixed(1)}%`}
+              aria-label={`テーマ ${t.theme} 構成比率 ${Number.isFinite(t.weight) ? t.weight.toFixed(1) : "---"}%`}
               style={{
                 borderColor: isSelected ? t.color : undefined,
                 color: "var(--text-primary)",
@@ -114,7 +114,7 @@ export function ThemeBreakdown({
               <span className="theme-dot" style={{ backgroundColor: t.color }} />
               <span style={{ fontWeight: isSelected ? 600 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 140 }}>{t.theme}</span>
               <span className="mono tiny" style={{ color: "var(--text-secondary)", flexShrink: 0 }}>
-                {t.weight.toFixed(1)}%
+                {Number.isFinite(t.weight) ? `${t.weight.toFixed(1)}%` : "---"}
               </span>
               <Tag variant="muted" className="tiny" style={{ padding: "0 4px", fontSize: 10 }}>
                 {t.count}

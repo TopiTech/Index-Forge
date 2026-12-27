@@ -17,6 +17,7 @@ import {
 import type { StockMarket, UniverseStock } from "../data/stockUniverse";
 import { detectStockCurrency } from "./currency";
 import { normalizeSearchQuery } from "./searchNormalize";
+import { normalizeTicker } from "./yahooSymbol";
 import { escapeCsvCell } from "./csv";
 import { resolveEventYear } from "./eventCalendar";
 import { jstDateString, MAX_CACHE_CLOCK_SKEW_SECONDS } from "./marketCache";
@@ -1521,7 +1522,7 @@ export const KNOWN_STOCK_ANCHORS: Record<string, KnownStockAnchor> = {
  */
 export function isIndexAsset(ticker: string): boolean {
   if (!ticker) return false;
-  const t = ticker.trim().toUpperCase();
+  const t = normalizeTicker(ticker);
   if (t.startsWith("^") || t.startsWith("INDEX:")) return true;
   return DEFAULT_MARKET_OVERVIEW.indices.some((idx) => idx.symbol.toUpperCase() === t);
 }
@@ -1531,7 +1532,7 @@ export function isIndexAsset(ticker: string): boolean {
  */
 export function isMacroAsset(ticker: string): boolean {
   if (!ticker) return false;
-  const t = ticker.trim().toUpperCase();
+  const t = normalizeTicker(ticker);
   if (isIndexAsset(t)) return true;
   if (t.includes("=X") || t.startsWith("FX:") || t.startsWith("FX_IDC:")) return true;
   if (t.endsWith("-USD") || t.endsWith("USDT")) return true;
@@ -1546,7 +1547,7 @@ export function isMacroAsset(ticker: string): boolean {
 
 // Generates rich fundamentals for any ticker
 export function getStockFundamentals(ticker: string): StockQuoteFundamentals {
-  const input = ticker.trim().toUpperCase();
+  const input = normalizeTicker(ticker);
   const matchedPreset =
     POPULAR_STOCKS.find((s) => s.ticker.toUpperCase() === input) ??
     (input ? POPULAR_STOCKS.find((s) => s.name === input) : undefined);
@@ -1717,7 +1718,7 @@ function sanitizeQuote(raw: unknown): MarketAssetQuote | null {
   const record = raw as Record<string, unknown>;
   if (typeof record.symbol !== "string" || !record.symbol) return null;
   if (typeof record.name !== "string" || !record.name) return null;
-  if (!isFiniteNumber(record.price)) return null;
+  if (!isFiniteNumber(record.price) || record.price <= 0) return null;
 
   const change = isFiniteNumber(record.change) ? record.change : 0;
   const changePercent = isFiniteNumber(record.changePercent) ? record.changePercent : 0;
@@ -1952,6 +1953,14 @@ export const MAX_STOCK_FUNDAMENTALS_CLIENT_CACHE_ENTRIES = 500;
 export const MAX_STOCK_FUNDAMENTALS_FAILURE_CACHE_ENTRIES = 200;
 
 /**
+ * Upper bound on screener rows accepted from one response. The real universe
+ * is ~4.6k tickers; anything far beyond that is a broken or hostile payload
+ * and must not be held (text + parsed + sanitized copies) for the SPA
+ * lifetime.
+ */
+export const MAX_SCREENER_UNIVERSE_ROWS = 10000;
+
+/**
  * 失敗した fundamentals 取得の記録 (ティッカー → 失敗時刻と返却したフォールバック)。
  * 取得失敗時に成功キャッシュへベースライン値を書き込むと、一時的な障害が
  * 「本物のデータ」として恒久キャッシュされ、復帰後も再取得されない。
@@ -1980,7 +1989,7 @@ export function getStockFundamentalsFailureCacheSize(): number {
 }
 
 export function hasCachedStockFundamentals(ticker: string): boolean {
-  const norm = ticker.trim().toUpperCase();
+  const norm = normalizeTicker(ticker);
   const cached = stockFundamentalsClientCache.get(norm);
   if (!cached) return false;
   if (Date.now() - cached.fetchedAt >= STOCK_FUNDAMENTALS_CACHE_TTL_MS) {
@@ -2012,7 +2021,7 @@ function cacheStockFundamentals(
   fetchedAt: number = Date.now(),
 ): StockQuoteFundamentals {
   const data = sanitizeStockFundamentals(raw, baseline, ticker);
-  const norm = ticker.trim().toUpperCase();
+  const norm = normalizeTicker(ticker);
 
   stockFundamentalsClientCache.delete(norm);
   if (stockFundamentalsClientCache.size >= MAX_STOCK_FUNDAMENTALS_CLIENT_CACHE_ENTRIES) {
@@ -2052,7 +2061,7 @@ function isFallbackStockRow(raw: Record<string, unknown>): boolean {
  * otherwise falling back to baseline getStockFundamentals.
  */
 export function getCachedStockFundamentals(ticker: string): StockQuoteFundamentals {
-  const norm = ticker.trim().toUpperCase();
+  const norm = normalizeTicker(ticker);
   const cached = stockFundamentalsClientCache.get(norm);
   if (cached && Date.now() - cached.fetchedAt < STOCK_FUNDAMENTALS_CACHE_TTL_MS) {
     return cached.data;
@@ -2151,6 +2160,15 @@ export function sanitizeStockFundamentals(
   const readNumber = (value: unknown, fallback: number): number =>
     typeof value === "number" && Number.isFinite(value) ? value : fallback;
 
+  // Prices and volumes cannot be negative: a corrupt payload must fall back
+  // to the baseline instead of flowing into cost-basis and portfolio math.
+  // Growth rates, changes and yields may legitimately be negative and keep
+  // using readNumber above.
+  const readNonNegative = (value: unknown, fallback: number): number =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback;
+  const readPositive = (value: unknown, fallback: number): number =>
+    typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+
   const readNullableNumber = (value: unknown, fallback: number | null): number | null => {
     // An explicit null is the server's "not disclosed / not applicable" answer.
     if (value === null) return null;
@@ -2238,16 +2256,16 @@ export function sanitizeStockFundamentals(
         ? raw.industry.trim()
         : baseline.industry,
     market: readMarket(raw.market, baseline.market),
-    price: readNumber(raw.price, baseline.price),
+    price: readPositive(raw.price, baseline.price),
     change: readNumber(raw.change, baseline.change),
     changePercent: readNumber(raw.changePercent, baseline.changePercent),
-    volume: readNumber(raw.volume, baseline.volume),
-    previousClose: readNumber(raw.previousClose, baseline.previousClose),
-    dayHigh: readNumber(raw.dayHigh, baseline.dayHigh),
-    dayLow: readNumber(raw.dayLow, baseline.dayLow),
-    yearHigh: readNumber(raw.yearHigh, baseline.yearHigh),
-    yearLow: readNumber(raw.yearLow, baseline.yearLow),
-    marketCap: readNumber(raw.marketCap, baseline.marketCap),
+    volume: readNonNegative(raw.volume, baseline.volume),
+    previousClose: readPositive(raw.previousClose, baseline.previousClose),
+    dayHigh: readNonNegative(raw.dayHigh, baseline.dayHigh),
+    dayLow: readNonNegative(raw.dayLow, baseline.dayLow),
+    yearHigh: readNonNegative(raw.yearHigh, baseline.yearHigh),
+    yearLow: readNonNegative(raw.yearLow, baseline.yearLow),
+    marketCap: readNonNegative(raw.marketCap, baseline.marketCap),
     per: readNullableNumber(raw.per, baseline.per),
     pbr: readNullableNumber(raw.pbr, baseline.pbr),
     dividendYield: readNullableNumber(raw.dividendYield, baseline.dividendYield),
@@ -2283,7 +2301,7 @@ export async function fetchStockFundamentals(
   ticker: string,
   forceRefresh = false,
 ): Promise<StockQuoteFundamentals> {
-  const normTicker = ticker.trim().toUpperCase();
+  const normTicker = normalizeTicker(ticker);
   if (!normTicker) return getStockFundamentals(ticker);
 
   if (forceRefresh) {
@@ -2599,7 +2617,11 @@ export async function fetchScreenerStocks(
         if (contentType.includes("json")) {
           const raw: unknown = await readJsonBody(res);
           if (Array.isArray(raw) && raw.length > 0) {
-            const valid = raw.filter(
+            // Bound the accepted universe: a proxied/compromised endpoint
+            // returning an unbounded array would otherwise be held (text +
+            // parsed + sanitized copies) for the SPA lifetime.
+            const boundedRaw = raw.slice(0, MAX_SCREENER_UNIVERSE_ROWS);
+            const valid = boundedRaw.filter(
               (item): item is Record<string, unknown> =>
                 isRecord(item) &&
                 typeof item.ticker === "string" &&
@@ -2614,7 +2636,7 @@ export async function fetchScreenerStocks(
               // served from its baseline is flagged as demo data so the UI can
               // badge it (DATA-26 reads the flag).
               const sanitizedRows = valid.map((item) => {
-                const ticker = (item.ticker as string).trim().toUpperCase();
+                const ticker = normalizeTicker(item.ticker as string);
                 // A baseline row is flagged before sanitization so the cached
                 // entry and the returned row carry the same provenance.
                 const raw = isFallbackStockRow(item) ? { ...item, isDemoData: true } : item;

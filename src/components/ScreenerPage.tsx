@@ -1162,12 +1162,14 @@ export function ScreenerPage({
                         style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}
                         className="mono bold"
                       >
-                        {stock.market === "US"
-                          ? stock.price.toLocaleString("en-US", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })
-                          : stock.price.toLocaleString("ja-JP")}
+                        {Number.isFinite(stock.price)
+                          ? stock.market === "US"
+                            ? stock.price.toLocaleString("en-US", {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })
+                            : stock.price.toLocaleString("ja-JP")
+                          : "---"}
                         <span className="tiny muted" style={{ marginLeft: 3 }}>
                           {stock.market === "US" ? "USD" : "円"}
                         </span>
@@ -1338,9 +1340,11 @@ export function ScreenerPage({
                     <div className="screener-mobile-stat">
                       <span className="screener-mobile-stat-label">現在値</span>
                       <span className="screener-mobile-stat-val mono bold tabular-nums">
-                        {stock.market === "US"
-                          ? stock.price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                          : stock.price.toLocaleString("ja-JP")}
+                        {Number.isFinite(stock.price)
+                          ? stock.market === "US"
+                            ? stock.price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                            : stock.price.toLocaleString("ja-JP")
+                          : "---"}
                         <span className="tiny muted" style={{ marginLeft: 3 }}>
                           {stock.market === "US" ? "USD" : "円"}
                         </span>

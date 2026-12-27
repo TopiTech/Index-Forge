@@ -99,7 +99,7 @@ describe("Comprehensive Code Review Resolution Round 4", () => {
       expect(watchlistEffect).toContain("if (isAuthenticated && watchlistPersistedRef.current) {");
 
       // The ref is safely reset in a follow-up effect
-      expect(portfolioTsx).toContain("if (isAuthTransitionRef.current) {\n      isAuthTransitionRef.current = false;\n      return;\n    }");
+      expect(portfolioTsx).toContain("const timer = setTimeout(() => {\n        isAuthTransitionRef.current = false;\n      }, 0);\n      return () => clearTimeout(timer);");
     });
   });
 

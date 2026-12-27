@@ -14,6 +14,7 @@ import {
 import { getIndexCoverageWarnings, sanitizeBasketForRequest } from "../lib/indexEngine";
 import { getAuthHeaders } from "../lib/auth";
 import { isPriceCacheFresh } from "../lib/marketCache";
+import { normalizeTicker } from "../lib/yahooSymbol";
 // The "sync prices → calculate" contract (batch size, auth headers, warning
 // texts, abort policy) is owned by src/lib/priceSync so the dashboard and the
 // builder preview cannot drift apart again.
@@ -127,12 +128,12 @@ export function getMissingPriceDataTickers(
               typeof point?.close === "number" && Number.isFinite(point.close) && point.close > 0,
           ),
       )
-      .map((stock) => stock.ticker.trim().toUpperCase()),
+      .map((stock) => normalizeTicker(stock.ticker)),
   );
 
   const seen = new Set<string>();
   return basket.flatMap((item) => {
-    const normalizedTicker = item.ticker.trim().toUpperCase();
+    const normalizedTicker = normalizeTicker(item.ticker);
     if (
       !normalizedTicker ||
       tickersWithPriceData.has(normalizedTicker) ||
@@ -267,7 +268,7 @@ export function useCalculation(selectedIndex: CustomIndex | null, enabled = true
           const tickersToSync = force
             ? allTickers
             : allTickers.filter((t) => {
-                const normalizedTicker = t.trim().toUpperCase();
+                const normalizedTicker = normalizeTicker(t);
                 const lastSynced =
                   syncedTickersRef.current.get(normalizedTicker) ??
                   localSyncCache[normalizedTicker];
@@ -375,7 +376,7 @@ export function useCalculation(selectedIndex: CustomIndex | null, enabled = true
           const missingTickers = getMissingPriceDataTickers(requestBasket, universe);
           if (missingTickers.length > 0) {
             for (const mt of missingTickers) {
-              syncedTickersRef.current.delete(mt.trim().toUpperCase());
+              syncedTickersRef.current.delete(normalizeTicker(mt));
             }
             removeFromSyncCache(missingTickers);
             setSyncWarnings((prev) =>

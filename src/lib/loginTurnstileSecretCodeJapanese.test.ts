@@ -603,14 +603,16 @@ describe("Japanese Hiragana and Katakana Support for Admin Secret Code & UI Auth
       const input = query<HTMLInputElement>("#auth-modal-secret-code-input");
       expect(input.getAttribute("inputmode")).toBe("text");
       expect(input.getAttribute("lang")).toBe("ja");
-      // The code is masked until the operator asks for it.
-      expect((input.style as unknown as Record<string, unknown>).WebkitTextSecurity).toBe("disc");
+      // The code is masked until the operator asks for it. Masking uses the
+      // standard password input type (not Chromium-only CSS), so it holds in
+      // every browser.
+      expect(input.getAttribute("type")).toBe("password");
 
       // The hint names both syllabaries.
       expect(screen.getByText(/ひらがな.*カタカナ/).textContent).toMatch(/ひらがな.*カタカナ/);
 
       fireEvent.click(screen.getByRole("button", { name: "秘密の暗号を表示" }));
-      expect((input.style as unknown as Record<string, unknown>).WebkitTextSecurity).toBe("none");
+      expect(input.getAttribute("type")).toBe("text");
     });
 
     it("provides admin and user authentication mode controls", async () => {
@@ -681,7 +683,7 @@ describe("Japanese Hiragana and Katakana Support for Admin Secret Code & UI Auth
       const input = query<HTMLInputElement>("#portfolio-secret-code-input");
       expect(input.getAttribute("inputmode")).toBe("text");
       expect(input.getAttribute("lang")).toBe("ja");
-      expect((input.style as unknown as Record<string, unknown>).WebkitTextSecurity).toBe("disc");
+      expect(input.getAttribute("type")).toBe("password");
       expect(screen.getByText(/ひらがな.*カタカナ/).textContent).toMatch(/ひらがな.*カタカナ/);
     });
 
@@ -710,13 +712,13 @@ describe("Japanese Hiragana and Katakana Support for Admin Secret Code & UI Auth
   });
 
   describe("4. UI Component Contracts: AdminDashboard", () => {
-    it("has WebkitTextSecurity and IME support on admin secret code inputs", async () => {
+    it("masks admin secret code inputs with a standard password type and IME support", async () => {
       await renderAdminDashboard();
 
       const input = query<HTMLInputElement>("#admin-secret-code-input");
       expect(input.getAttribute("inputmode")).toBe("text");
       expect(input.getAttribute("lang")).toBe("ja");
-      expect((input.style as unknown as Record<string, unknown>).WebkitTextSecurity).toBe("disc");
+      expect(input.getAttribute("type")).toBe("password");
       expect(screen.getByText(/ひらがな.*カタカナ/).textContent).toMatch(/ひらがな.*カタカナ/);
     });
 

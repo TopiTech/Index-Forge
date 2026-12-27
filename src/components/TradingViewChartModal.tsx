@@ -114,7 +114,13 @@ export function TradingViewChartModal({ symbol, onClose }: TradingViewChartModal
   const [reloadKey, setReloadKey] = useState(0);
   const overlayRoot = useOverlayRoot();
 
-  const preMaximizedSizeRef = useRef<CardDimensions>(getSavedDimensions());
+  // Lazy init: passing getSavedDimensions() to useRef evaluates it on every
+  // render (storage read + possible JSON.parse) even though only the first
+  // result is kept.
+  const preMaximizedSizeRef = useRef<CardDimensions | null>(null);
+  if (preMaximizedSizeRef.current === null) {
+    preMaximizedSizeRef.current = getSavedDimensions();
+  }
   const isBackdropMouseDownRef = useRef(false);
   const lastResizeTimeRef = useRef(0);
   const isResizingRef = useRef(false);
@@ -292,9 +298,10 @@ export function TradingViewChartModal({ symbol, onClose }: TradingViewChartModal
       const minH = isMobile ? 280 : 380;
       const maxW = Math.max(minW, Math.floor(window.innerWidth * 0.96));
       const maxH = Math.max(minH, Math.floor(window.innerHeight * 0.94));
+      const savedSize = preMaximizedSizeRef.current ?? getSavedDimensions();
       const clamped = {
-        width: Math.min(maxW, Math.max(minW, preMaximizedSizeRef.current.width)),
-        height: Math.min(maxH, Math.max(minH, preMaximizedSizeRef.current.height)),
+        width: Math.min(maxW, Math.max(minW, savedSize.width)),
+        height: Math.min(maxH, Math.max(minH, savedSize.height)),
       };
       setDimensions(clamped);
       saveDimensions(clamped);
@@ -549,6 +556,9 @@ export function TradingViewChartModal({ symbol, onClose }: TradingViewChartModal
         setScriptError(true);
       }
     };
+    // Escape `<` so an untrusted symbol title/proName can never terminate the
+    // script element when the serialized form is reparsed; the widget reads
+    // the JSON identically either way.
     script.textContent = JSON.stringify({
       symbols: [
         [symbol.title, `${symbol.proName}|1D`],
@@ -579,7 +589,7 @@ export function TradingViewChartModal({ symbol, onClose }: TradingViewChartModal
       lineWidth: 2,
       lineType: 0,
       dateRanges: ["1d|1", "1m|30", "3m|60", "12m|1D", "all|1M"],
-    });
+    }).replace(/</g, "\\u003c");
 
     container.appendChild(script);
 

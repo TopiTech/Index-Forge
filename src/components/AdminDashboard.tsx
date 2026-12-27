@@ -487,7 +487,9 @@ export function AdminDashboard({
         // as "no passwords issued yet".
         const rows = sanitizeUserPasswordList(payload);
         if (rows === null) {
-          console.error("Malformed password list response:", payload);
+          // Never log the unvalidated body: on this path the server contract
+          // broke, and the payload may carry credential-adjacent fields.
+          console.error("Malformed password list response (status=%s)", res.status);
           setPasswordFetchError(
             "パスワード一覧の応答が不正です。再試行してください。解消しない場合は管理者セッションの有効期限を確認してください。",
           );
@@ -648,6 +650,11 @@ export function AdminDashboard({
     setLoggingIn(false);
 
     if (res.ok) {
+      // Drop the credentials from component state: the login form unmounts,
+      // but this component instance (and its state) lives for the session.
+      setAdminPasswordInput("");
+      setAdminSecretCodeInput("");
+      setTurnstileToken("");
       return;
     }
     if (res.cancelled) {
@@ -870,9 +877,11 @@ export function AdminDashboard({
         textarea.style.opacity = "0";
         document.body.appendChild(textarea);
         textarea.select();
-        document.execCommand("copy");
+        const copied = document.execCommand("copy");
         document.body.removeChild(textarea);
+        if (!copied) throw new Error("Clipboard copy was rejected by the browser");
       }
+      if (!isMountedRef.current) return;
       setCopiedId(id);
       if (copyFeedbackTimerRef.current !== null) {
         clearTimeout(copyFeedbackTimerRef.current);
@@ -1410,7 +1419,7 @@ export function AdminDashboard({
                 <div style={{ position: "relative" }}>
                   <input
                     id="admin-secret-code-input"
-                    type="text"
+                    type={showAdminSecretCode ? "text" : "password"}
                     inputMode="text"
                     lang="ja"
                     autoComplete="off"
@@ -2921,7 +2930,7 @@ export function AdminDashboard({
                     <div style={{ position: "relative" }}>
                       <input
                         id="current-secret-code"
-                        type="text"
+                        type={showCurrentSecretCode ? "text" : "password"}
                         inputMode="text"
                         lang="ja"
                         autoComplete="off"
@@ -2973,7 +2982,7 @@ export function AdminDashboard({
                     <div style={{ position: "relative" }}>
                       <input
                         id="new-secret-code"
-                        type="text"
+                        type={showNewSecretCode ? "text" : "password"}
                         inputMode="text"
                         lang="ja"
                         autoComplete="off"
@@ -3030,7 +3039,7 @@ export function AdminDashboard({
                     <div style={{ position: "relative" }}>
                       <input
                         id="confirm-secret-code"
-                        type="text"
+                        type={showConfirmSecretCode ? "text" : "password"}
                         inputMode="text"
                         lang="ja"
                         autoComplete="off"

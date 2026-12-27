@@ -29,6 +29,7 @@ export const VIEW_DEFAULT_TYPE_LABELS: Record<PageView, string> = {
 
 interface FreshnessContextValue {
   registerFreshness: (view: PageView, freshness: TabFreshness) => void;
+  unregisterFreshness: (view: PageView) => void;
   getFreshness: (view: PageView) => TabFreshness | undefined;
   globalLatestUpdatedAt: number | null;
   freshnessMap: Partial<Record<PageView, TabFreshness>>;
@@ -36,13 +37,29 @@ interface FreshnessContextValue {
 
 const FreshnessContext = createContext<FreshnessContextValue | null>(null);
 
+function parseFreshnessTime(raw: TabFreshness["updatedAt"]): number | null {
+  const parsed =
+    typeof raw === "string"
+      ? Date.parse(raw)
+      : typeof raw === "number" && Number.isFinite(raw) && raw > 0
+        ? raw
+        : null;
+  return parsed !== null && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
 export function FreshnessProvider({ children }: { children: React.ReactNode }) {
   const [freshnessMap, setFreshnessMap] = useState<Partial<Record<PageView, TabFreshness>>>({});
-  // Starts as null: it must mean "no data has been observed yet". Seeding it
-  // with Date.now() made every view that registers no timestamp of its own
-  // report the app's load time as "last updated" and render the LIVE badge
-  // for data that was never fetched.
-  const [globalLatestUpdatedAt, setGlobalLatestUpdatedAt] = useState<number | null>(null);
+  // Derived below from the map (not a monotonic accumulator): a single far-
+  // future timestamp must not poison the value for the whole session, and
+  // unregistering a view must be able to lower it again.
+  const globalLatestUpdatedAt = useMemo<number | null>(() => {
+    let latest: number | null = null;
+    for (const entry of Object.values(freshnessMap)) {
+      const parsed = parseFreshnessTime(entry?.updatedAt);
+      if (parsed !== null && (latest === null || parsed > latest)) latest = parsed;
+    }
+    return latest;
+  }, [freshnessMap]);
 
   const registerFreshness = useCallback((view: PageView, freshness: TabFreshness) => {
     setFreshnessMap((prev) => {
@@ -71,19 +88,15 @@ export function FreshnessProvider({ children }: { children: React.ReactNode }) {
         },
       };
     });
+  }, []);
 
-    // Update global latest timestamp if fresh valid timestamp is provided
-    const rawTime = freshness.updatedAt;
-    const parsed =
-      typeof rawTime === "string"
-        ? Date.parse(rawTime)
-        : typeof rawTime === "number" && Number.isFinite(rawTime) && rawTime > 0
-          ? rawTime
-          : null;
-
-    if (parsed && Number.isFinite(parsed) && parsed > 0) {
-      setGlobalLatestUpdatedAt((current) => (current ? Math.max(current, parsed) : parsed));
-    }
+  const unregisterFreshness = useCallback((view: PageView) => {
+    setFreshnessMap((prev) => {
+      if (!(view in prev)) return prev;
+      const next = { ...prev };
+      delete next[view];
+      return next;
+    });
   }, []);
 
   const getFreshness = useCallback(
@@ -94,11 +107,12 @@ export function FreshnessProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<FreshnessContextValue>(
     () => ({
       registerFreshness,
+      unregisterFreshness,
       getFreshness,
       globalLatestUpdatedAt,
       freshnessMap,
     }),
-    [registerFreshness, getFreshness, globalLatestUpdatedAt, freshnessMap],
+    [registerFreshness, unregisterFreshness, getFreshness, globalLatestUpdatedAt, freshnessMap],
   );
 
   return <FreshnessContext.Provider value={value}>{children}</FreshnessContext.Provider>;
@@ -110,6 +124,7 @@ export function useFreshnessContext(): FreshnessContextValue {
     // Graceful fallback for components rendered outside FreshnessProvider (e.g. in standalone tests)
     return {
       registerFreshness: () => {},
+      unregisterFreshness: () => {},
       getFreshness: () => undefined,
       globalLatestUpdatedAt: null,
       freshnessMap: {},
@@ -122,7 +137,7 @@ export function useFreshnessContext(): FreshnessContextValue {
  * Register and keep up-to-date data freshness for a specific page/tab view.
  */
 export function useRegisterFreshness(view: PageView, freshness: TabFreshness) {
-  const { registerFreshness } = useFreshnessContext();
+  const { registerFreshness, unregisterFreshness } = useFreshnessContext();
 
   const updatedAt = freshness.updatedAt;
   const loading = freshness.loading;
@@ -134,6 +149,10 @@ export function useRegisterFreshness(view: PageView, freshness: TabFreshness) {
   const benchmarkUpdatedAt = freshness.benchmarkUpdatedAt;
   const calculationUpdatedAt = freshness.calculationUpdatedAt;
 
+  // Registration follows field changes only. The previous cleanup re-registered
+  // the previous render's values (with loading:false) on *every* dependency
+  // change, which could resurrect a stale updatedAt/status after a fresher
+  // registration had already landed.
   useEffect(() => {
     registerFreshness(view, {
       updatedAt,
@@ -146,19 +165,6 @@ export function useRegisterFreshness(view: PageView, freshness: TabFreshness) {
       benchmarkUpdatedAt,
       calculationUpdatedAt,
     });
-    return () => {
-      registerFreshness(view, {
-        updatedAt,
-        loading: false,
-        syncing: false,
-        stale,
-        hasSyncWarning,
-        typeLabel: typeLabel || VIEW_DEFAULT_TYPE_LABELS[view] || "市場データ",
-        customStatusText,
-        benchmarkUpdatedAt,
-        calculationUpdatedAt,
-      });
-    };
   }, [
     registerFreshness,
     view,
@@ -172,6 +178,13 @@ export function useRegisterFreshness(view: PageView, freshness: TabFreshness) {
     benchmarkUpdatedAt,
     calculationUpdatedAt,
   ]);
+
+  // Unmount-only deregistration: the view's entry must not outlive its page.
+  useEffect(() => {
+    return () => {
+      unregisterFreshness(view);
+    };
+  }, [unregisterFreshness, view]);
 }
 
 /**

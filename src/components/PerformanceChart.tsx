@@ -43,6 +43,12 @@ export function getSystemPrefersReducedMotion(): boolean {
   return prefersReducedMotion();
 }
 
+/** Clamp the hook-reported sync percentage for display: a corrupt >100/NaN value must not overflow the bar. */
+export function clampSyncProgress(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(100, Math.max(0, value));
+}
+
 function ChartLegendIndicator({
   color,
   dashed = false,
@@ -285,8 +291,15 @@ export function PerformanceChart({
     if (filteredData.length === 0 || displayData.length === 0) return null;
     const rawValues = filteredData.map((d) => d.value).filter((v) => typeof v === "number" && Number.isFinite(v));
     if (rawValues.length === 0) return null;
-    const minVal = Math.min(...rawValues);
-    const maxVal = Math.max(...rawValues);
+    // Single-pass min/max: spreading a long filtered series into Math.min/max
+    // overflows the call stack at very large N.
+    let minVal = rawValues[0];
+    let maxVal = rawValues[0];
+    for (let i = 1; i < rawValues.length; i++) {
+      const v = rawValues[i];
+      if (v < minVal) minVal = v;
+      if (v > maxVal) maxVal = v;
+    }
 
     const firstCustomPoint = filteredData.find(
       (d) => typeof d.value === "number" && Number.isFinite(d.value) && d.value > 0,
@@ -311,8 +324,17 @@ export function PerformanceChart({
     const alpha = periodReturn - nikkeiReturn;
 
     const displayValues = displayData.map((d) => d.value).filter((v) => typeof v === "number" && Number.isFinite(v));
-    const displayMin = displayValues.length > 0 ? Math.min(...displayValues) : minVal;
-    const displayMax = displayValues.length > 0 ? Math.max(...displayValues) : maxVal;
+    let displayMin = minVal;
+    let displayMax = maxVal;
+    if (displayValues.length > 0) {
+      displayMin = displayValues[0];
+      displayMax = displayValues[0];
+      for (let i = 1; i < displayValues.length; i++) {
+        const v = displayValues[i];
+        if (v < displayMin) displayMin = v;
+        if (v > displayMax) displayMax = v;
+      }
+    }
 
     return {
       min: minVal,
@@ -411,14 +433,14 @@ export function PerformanceChart({
           <div className="row" style={{ gap: 8 }}>
             <Loader2 className="animate-spin" size={13} style={{ color: "var(--accent-color)" }} />
             <span className="mono tiny" style={{ color: "var(--accent-text)" }}>
-              株価データ同期中... ({syncProgress}%)
+              株価データ同期中... ({clampSyncProgress(syncProgress)}%)
             </span>
           </div>
           <div className="weight-progress-bg" style={{ width: 140 }}>
             <motion.div
               className="weight-progress-bar"
               initial={{ width: 0 }}
-              animate={{ width: `${syncProgress}%` }}
+              animate={{ width: `${clampSyncProgress(syncProgress)}%` }}
             />
           </div>
         </div>
@@ -635,11 +657,19 @@ export function PerformanceChart({
 
               {viewMode === "value" && (
                 <ReferenceLine
-                  y={baseValue}
+                  y={
+                    typeof baseValue === "number" && Number.isFinite(baseValue) && baseValue > 0
+                      ? baseValue
+                      : 1000
+                  }
                   stroke="var(--chart-reference)"
                   strokeDasharray="4 4"
                   label={{
-                    value: `BASE ${baseValue}`,
+                    value: `BASE ${
+                      typeof baseValue === "number" && Number.isFinite(baseValue) && baseValue > 0
+                        ? baseValue
+                        : 1000
+                    }`,
                     fill: "var(--text-muted)",
                     fontSize: 10,
                     position: "insideTopLeft",
