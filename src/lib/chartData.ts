@@ -27,8 +27,6 @@ export function buildChartData(
 
   if (alignedCustom.length === 0) return [];
 
-  const nikkeiMap = new Map(sortedNikkei.map((p) => [p.date, p.close]));
-
   // Find the benchmark baseline price corresponding to the first date of alignedCustom.
   // If the benchmark market was closed on startDate (e.g. US market holiday for S&P 500),
   // pick the most recent benchmark price on or immediately before startDate.
@@ -51,15 +49,23 @@ export function buildChartData(
   }
 
   let lastKnownClose: number = firstNikkei;
+  let benchmarkPointer = 0;
   return alignedCustom.map((point) => {
-    const nikkeiClose = nikkeiMap.get(point.date);
-    if (nikkeiClose !== undefined && typeof nikkeiClose === "number" && Number.isFinite(nikkeiClose) && nikkeiClose > 0) {
-      lastKnownClose = nikkeiClose;
+    // Advance through every benchmark observation up to this date, not only an
+    // exact-date match: a custom date between two benchmark dates must use the
+    // latest benchmark close on or before it, not the one from an earlier
+    // exact match.
+    while (
+      benchmarkPointer < sortedNikkei.length &&
+      sortedNikkei[benchmarkPointer].date <= point.date
+    ) {
+      const candidate = sortedNikkei[benchmarkPointer].close;
+      if (typeof candidate === "number" && Number.isFinite(candidate) && candidate > 0) {
+        lastKnownClose = candidate;
+      }
+      benchmarkPointer += 1;
     }
-    const nikkeiPoint =
-      nikkeiClose !== undefined && typeof nikkeiClose === "number" && Number.isFinite(nikkeiClose) && nikkeiClose > 0
-        ? nikkeiClose
-        : lastKnownClose;
+    const nikkeiPoint = lastKnownClose;
     const rawVal = point.value ?? point.close;
     const customVal = typeof rawVal === "number" && Number.isFinite(rawVal) && rawVal > 0 ? rawVal : safeBase;
 

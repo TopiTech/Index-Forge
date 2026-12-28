@@ -65,7 +65,9 @@ export const SECTOR_NAME_MAP: Record<string, string> = {
 export function formatDynamicSector(sector?: string | null): string {
   if (!sector || !sector.trim()) return "その他";
   const trimmed = sector.trim();
-  const ja = SECTOR_NAME_MAP[trimmed];
+  // Own-property lookup: a sector such as "constructor" or "__proto__" must
+  // not resolve to an inherited Object.prototype value.
+  const ja = Object.hasOwn(SECTOR_NAME_MAP, trimmed) ? SECTOR_NAME_MAP[trimmed] : undefined;
   if (ja) {
     return `${ja} (${trimmed})`;
   }
@@ -97,7 +99,7 @@ export const INDUSTRY_NAME_MAP: Record<string, string> = {
 export function formatDynamicIndustry(industry?: string | null): string {
   if (!industry || !industry.trim()) return "";
   const trimmed = industry.trim();
-  const ja = INDUSTRY_NAME_MAP[trimmed];
+  const ja = Object.hasOwn(INDUSTRY_NAME_MAP, trimmed) ? INDUSTRY_NAME_MAP[trimmed] : undefined;
   if (ja) {
     return `${ja} (${trimmed})`;
   }

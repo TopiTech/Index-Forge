@@ -128,6 +128,7 @@ interface SystemStatsData {
   avgConstituentsPerIndex?: number;
   userPasswordsCount: number;
   activeUsersCount: number;
+  activeGeneralUsersCount: number;
   adminUsersCount: number;
   cacheStats: {
     hits?: number;
@@ -173,6 +174,13 @@ function sanitizeSystemStats(raw: unknown): SystemStatsData | null {
     avgConstituentsPerIndex: readFiniteNumber(record.avgConstituentsPerIndex) ?? undefined,
     userPasswordsCount: readFiniteNumber(record.userPasswordsCount) ?? 0,
     activeUsersCount: readFiniteNumber(record.activeUsersCount) ?? 0,
+    activeGeneralUsersCount:
+      readFiniteNumber(record.activeGeneralUsersCount) ??
+      Math.max(
+        0,
+        (readFiniteNumber(record.activeUsersCount) ?? 0) -
+          (readFiniteNumber(record.adminUsersCount) ?? 0),
+      ),
     adminUsersCount: readFiniteNumber(record.adminUsersCount) ?? 0,
     cacheStats: {
       hits: readFiniteNumber(cache.hits) ?? 0,
@@ -216,7 +224,12 @@ export function AdminDashboard({
     isLocked,
     remainingSeconds: lockoutRemainingSeconds,
     syncLockout,
-  } = useLockoutCountdown({ onExpire: () => setLoginError(null) });
+  } = useLockoutCountdown({
+    onExpire: () => {
+      setLoginError(null);
+      setRemainingAttempts(null);
+    },
+  });
   const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
   const turnstileRef = useRef<TurnstileWidgetRef>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -1143,6 +1156,11 @@ export function AdminDashboard({
       setAdminPwdMessage({ type: "error", text: "確認用パスワードが一致しません" });
       return;
     }
+    const normalizedCurrentPassword = currentAdminPassword.trim();
+    if (!normalizedCurrentPassword) {
+      setAdminPwdMessage({ type: "error", text: "現在の管理者パスワードを入力してください" });
+      return;
+    }
 
     setUpdatingAdminPwd(true);
     setAdminPwdMessage(null);
@@ -1154,7 +1172,7 @@ export function AdminDashboard({
           ...getHeaders(),
         },
         body: JSON.stringify({
-          currentPassword: currentAdminPassword.trim() || undefined,
+          currentPassword: normalizedCurrentPassword,
           newPassword: normalizedPassword,
         }),
         timeoutMs: ADMIN_REQUEST_TIMEOUT_MS,
@@ -2624,7 +2642,7 @@ export function AdminDashboard({
                     {systemStats.userPasswordsCount} アカウント
                   </div>
                   <span className="tiny muted">
-                    管理者: {systemStats.adminUsersCount}名 / 一般: {systemStats.activeUsersCount}名
+                    管理者: {systemStats.adminUsersCount}名 / 一般: {systemStats.activeGeneralUsersCount}名
                   </span>
                 </div>
 
@@ -2720,7 +2738,7 @@ export function AdminDashboard({
                     onChange={(e) => setCurrentAdminPassword(e.target.value)}
                     disabled={updatingAdminPwd}
                     autoComplete="current-password"
-                    placeholder="現在のパスワード (任意入力)"
+                    placeholder="現在のパスワード (必須)"
                     style={{
                       width: "100%",
                       padding: "8px 36px 8px 10px",

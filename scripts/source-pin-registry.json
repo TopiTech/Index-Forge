@@ -95,9 +95,24 @@
     "reason": "N-7 登録済みレガシーピン（S6 残量）。振る舞いアサーションまたは実装非依存検証へ転換した場合は budget を縮小（自動でPASS）。正当な契約ピン（CSS/SQL/設定）は category の通り明示的な構造ガードとして維持。"
   },
   "src/lib/collapsibleSidebar.test.ts": {
-    "budget": 13,
+    "budget": 17,
     "category": "impl-source",
-    "reason": "N-7 登録済みレガシーピン（S6 残量）。振る舞いアサーションまたは実装非依存検証へ転換した場合は budget を縮小（自動でPASS）。正当な契約ピン（CSS/SQL/設定）は category の通り明示的な構造ガードとして維持。"
+    "reason": "N-7 登録済みレガシーピン（S6 残量）。振る舞いアサーションまたは実装非依存検証へ転換した場合は budget を縮小（自動でPASS）。正当な契約ピン（CSS/SQL/設定）は category の通り明示的な構造ガードとして維持。ゲートが型注釈付きヘルパーを検出できるようになったことで、従来未計上だった CSS 契約ピン4件 (tokensCss/indexCss) を実測値として計上。"
+  },
+  "src/lib/infrastructureContracts.test.ts": {
+    "budget": 15,
+    "category": "config-contract",
+    "reason": "schema.sql / 生成 Worker DDL / CI / wrangler 設定の整合を検証する構造契約ピン。型注釈付き readRepoFile ヘルパー経由のため旧ゲートでは未計上だった。"
+  },
+  "src/lib/localDevConfig.test.ts": {
+    "budget": 5,
+    "category": "config-contract",
+    "reason": "wrangler.local.jsonc の gitignore・wrangler.jsonc のプレースホルダ・deploy.yml の Secret 注入を固定する設定契約ピン。型注釈付き readRepo ヘルパー経由のため旧ゲートでは未計上だった。"
+  },
+  "src/lib/numericalAccuracyAndHardcodingAudit.test.ts": {
+    "budget": 4,
+    "category": "mixed-contract",
+    "reason": "数値フォールバックの禁止を確認する静的契約ピン（振る舞いは同じテスト内で実レンダリング/計算により検証済み）。型注釈付き readComponentSource ヘルパー経由のため旧ゲートでは未計上だった。"
   },
   "src/lib/comprehensiveAuditFixes.test.ts": {
     "budget": 10,
@@ -145,9 +160,9 @@
     "reason": "N-7 登録済みレガシーピン（S6 残量）。振る舞いアサーションまたは実装非依存検証へ転換した場合は budget を縮小（自動でPASS）。正当な契約ピン（CSS/SQL/設定）は category の通り明示的な構造ガードとして維持。"
   },
   "src/lib/comprehensiveCodeReviewResolutionRound5.test.ts": {
-    "budget": 11,
+    "budget": 8,
     "category": "impl-source",
-    "reason": "N-7 登録済みレガシーピン（S6 残量）。振る舞いアサーションまたは実装非依存検証へ転換した場合は budget を縮小（自動でPASS）。正当な契約ピン（CSS/SQL/設定）は category の通り明示的な構造ガードとして維持。"
+    "reason": "N-7 登録済みレガシーピン（S6 残量）。FX 4桁精度の source ピン4件を fetchYahooQuote の振る舞い検証へ転換したため 11→8 に縮小。残りは App/Calendar 等の構造契約ピン。"
   },
   "src/lib/comprehensiveGoalAudit.test.ts": {
     "budget": 18,

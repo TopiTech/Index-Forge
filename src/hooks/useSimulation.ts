@@ -229,6 +229,8 @@ export function useSimulation(
    * newer request has superseded it.
    */
   const requestIdRef = useRef(0);
+  /** Pending debounce timer for the basket-change effect. */
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /**
    * Cancel the in-flight request and invalidate any response still in flight.
@@ -273,6 +275,13 @@ export function useSimulation(
   // Run simulation / fetch stock data
   const runSimulation = useCallback(
     async (force = false) => {
+      // A manual refresh (or any caller) supersedes the pending debounce timer;
+      // otherwise the timer fires afterwards with force=false and aborts the
+      // forced request / downgrades it to a cached recomputation.
+      if (debounceTimerRef.current !== null) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
       if (basket.length === 0) {
         abortInFlight();
         setCustomSeries((prev) => clearIfEmpty(prev));
@@ -625,10 +634,17 @@ export function useSimulation(
 
     // Debounce server fetch when tickers are added/removed
     const timer = setTimeout(() => {
+      debounceTimerRef.current = null;
       runSimulation();
     }, 250);
+    debounceTimerRef.current = timer;
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (debounceTimerRef.current === timer) {
+        debounceTimerRef.current = null;
+      }
+    };
   }, [currentTickersKey, basket, baseValue, stockUniverse, runSimulation, abortInFlight]);
 
   // Cancel inflight simulation requests when component unmounts

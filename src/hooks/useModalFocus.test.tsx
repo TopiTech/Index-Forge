@@ -145,4 +145,63 @@ describe("useModalFocus", () => {
     unmount();
     expect(document.body.style.overflow).toBe("auto");
   });
+
+  it("restores focus to the opener inside an outer dialog when a nested dialog closes", () => {
+    function InnerDialog({ onClose }: { onClose: () => void }) {
+      const dialogRef = useRef<HTMLDivElement>(null);
+      useModalFocus(true, dialogRef, onClose);
+      return (
+        <div ref={dialogRef} data-modal-dialog role="dialog" aria-label="inner">
+          <button type="button" onClick={onClose}>
+            close-inner
+          </button>
+        </div>
+      );
+    }
+
+    function OuterWithInner() {
+      const dialogRef = useRef<HTMLDivElement>(null);
+      const [innerOpen, setInnerOpen] = useState(false);
+      useModalFocus(true, dialogRef, () => {});
+      return (
+        <div ref={dialogRef} data-modal-dialog role="dialog" aria-label="outer">
+          <button type="button" onClick={() => setInnerOpen(true)}>
+            open-inner
+          </button>
+          {innerOpen && <InnerDialog onClose={() => setInnerOpen(false)} />}
+        </div>
+      );
+    }
+
+    const { getByText, queryByRole } = render(<OuterWithInner />);
+    const opener = getByText("open-inner");
+    expect(document.activeElement).toBe(opener);
+
+    fireEvent.click(opener);
+    expect(document.activeElement).toBe(getByText("close-inner"));
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(queryByRole("dialog", { name: "inner" })).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("keeps the toast container out of the background inert lock", () => {
+    const toastContainer = document.createElement("div");
+    toastContainer.className = "toast-container";
+    toastContainer.setAttribute("role", "region");
+    toastContainer.setAttribute("aria-label", "通知一覧");
+    toastContainer.textContent = "toast";
+    document.body.appendChild(toastContainer);
+
+    const { getByText } = render(<Harness />);
+    fireEvent.click(getByText("open"));
+
+    expect(toastContainer.inert).not.toBe(true);
+    expect(toastContainer.hasAttribute("inert")).toBe(false);
+    expect(toastContainer.getAttribute("aria-hidden")).toBeNull();
+
+    cleanup();
+    toastContainer.remove();
+  });
 });

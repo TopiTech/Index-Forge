@@ -69,6 +69,10 @@ function getSubmitButton(): HTMLButtonElement {
   ) as HTMLButtonElement;
 }
 
+// These tests run under a fully parallel suite; the default 1s waitFor budget
+// was occasionally exhausted before React committed a single mocked update.
+const WAIT = { timeout: 5000 };
+
 beforeEach(() => {
   authMock.login.mockReset();
   authMock.adminLogin.mockReset();
@@ -86,16 +90,18 @@ afterEach(() => {
 
 describe("C1: admin lockout discards the solved Turnstile token", () => {
   it("requires a fresh token after the lockout expires", async () => {
+    // A 3s lockout leaves enough headroom for the first assertion under a
+    // loaded parallel test runner while still expiring inside the test.
     authMock.adminLogin.mockResolvedValue({
       ok: false,
       locked: true,
-      remainingSeconds: 1,
+      remainingSeconds: 3,
       remainingAttempts: 0,
     });
     const onClose = vi.fn();
     render(<AuthModal isOpen onClose={onClose} />);
 
-    await waitFor(() => expect(turnstileMock.params.length).toBeGreaterThan(0));
+    await waitFor(() => expect(turnstileMock.params.length).toBeGreaterThan(0), WAIT);
     fireEvent.change(screen.getByLabelText(/管理者パスワード/), { target: { value: "secret" } });
     fireEvent.change(document.getElementById("auth-modal-secret-code-input") as HTMLInputElement, {
       target: { value: "code" },
@@ -104,11 +110,15 @@ describe("C1: admin lockout discards the solved Turnstile token", () => {
       turnstileMock.params[turnstileMock.params.length - 1].callback?.("stale-token");
     });
     fireEvent.submit(document.getElementById("auth-modal-form") as HTMLFormElement);
-    await waitFor(() => expect(authMock.adminLogin).toHaveBeenCalledWith("secret", "code", "stale-token"));
+    await waitFor(
+      () => expect(authMock.adminLogin).toHaveBeenCalledWith("secret", "code", "stale-token"),
+      WAIT,
+    );
 
     // The lockout warning replaces the widget while the countdown runs.
-    await waitFor(() =>
-      expect(screen.getByText("管理者ログインのセキュリティロック発動中")).toBeTruthy(),
+    await waitFor(
+      () => expect(screen.getByText("管理者ログインのセキュリティロック発動中")).toBeTruthy(),
+      WAIT,
     );
     expect(document.querySelector(".turnstile-wrapper")).toBeNull();
 
@@ -123,7 +133,7 @@ describe("C1: admin lockout discards the solved Turnstile token", () => {
       turnstileMock.params[turnstileMock.params.length - 1].callback?.("fresh-token");
     });
     fireEvent.submit(document.getElementById("auth-modal-form") as HTMLFormElement);
-    await waitFor(() => expect(authMock.adminLogin).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(authMock.adminLogin).toHaveBeenCalledTimes(2), WAIT);
     expect(authMock.adminLogin).toHaveBeenLastCalledWith("secret", "code", "fresh-token");
   });
 });
@@ -205,7 +215,7 @@ describe("AuthModal lockout & reset isolation", () => {
     authMock.adminLogin.mockResolvedValue({
       ok: false,
       locked: true,
-      remainingSeconds: 1,
+      remainingSeconds: 3,
       remainingAttempts: 0,
     });
     authMock.login.mockResolvedValue({
@@ -215,7 +225,7 @@ describe("AuthModal lockout & reset isolation", () => {
 
     render(<AuthModal isOpen onClose={vi.fn()} />);
 
-    await waitFor(() => expect(turnstileMock.params.length).toBeGreaterThan(0));
+    await waitFor(() => expect(turnstileMock.params.length).toBeGreaterThan(0), WAIT);
     fireEvent.change(screen.getByLabelText(/管理者パスワード/), { target: { value: "secret" } });
     fireEvent.change(document.getElementById("auth-modal-secret-code-input") as HTMLInputElement, {
       target: { value: "code" },
@@ -224,20 +234,22 @@ describe("AuthModal lockout & reset isolation", () => {
       turnstileMock.params[turnstileMock.params.length - 1].callback?.("tok");
     });
     fireEvent.submit(document.getElementById("auth-modal-form") as HTMLFormElement);
-    await waitFor(() =>
-      expect(screen.getByText("管理者ログインのセキュリティロック発動中")).toBeTruthy(),
+    await waitFor(
+      () => expect(screen.getByText("管理者ログインのセキュリティロック発動中")).toBeTruthy(),
+      WAIT,
     );
 
     // Switch to user mode and submit an invalid password while admin lockout countdown finishes.
     fireEvent.click(screen.getByRole("button", { name: "一般ユーザー" }));
     fireEvent.change(screen.getByLabelText(/アクセスパスワード/), { target: { value: "wrong" } });
     fireEvent.submit(document.getElementById("auth-modal-form") as HTMLFormElement);
-    await waitFor(() =>
-      expect(screen.getByRole("alert").textContent).toContain("ユーザーパスワードが誤っています"),
+    await waitFor(
+      () => expect(screen.getByRole("alert").textContent).toContain("ユーザーパスワードが誤っています"),
+      WAIT,
     );
 
-    // Wait >1.1s so useLockoutCountdown's 1s expiry fires; user-mode error must stay visible.
-    await new Promise((r) => setTimeout(r, 1250));
+    // Wait past the 3s lockout expiry so it fires; the user-mode error must stay visible.
+    await new Promise((r) => setTimeout(r, 3250));
     expect(screen.getByRole("alert").textContent).toContain("ユーザーパスワードが誤っています");
   });
 

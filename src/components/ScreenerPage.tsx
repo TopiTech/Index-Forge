@@ -27,7 +27,7 @@ import {
   type StockQuoteFundamentals,
 } from "../lib/marketDataService";
 import { allocateEvenWeights } from "../lib/weights";
-import { changeTone, formatSignedPercent, normalizeRoundedZero } from "./changeTone";
+import { changeTone, formatSignedPercent, normalizeRoundedZero, type ChangeTone } from "./changeTone";
 import { escapeCsvCell } from "../lib/csv";
 import { toSafeDownloadFileName } from "../lib/downloadFileName";
 import { downloadBlob } from "../lib/downloadFile";
@@ -129,7 +129,7 @@ export function getTechnicalSignalBadgeClass(signal: unknown): string {
 /**
  * Lightweight SVG sparkline for displaying stock momentum at a glance.
  */
-function TableSparkline({ data, isPositive }: { data?: number[]; isPositive: boolean }) {
+function TableSparkline({ data, tone }: { data?: number[]; tone: ChangeTone }) {
   if (!data || data.length < 2) return null;
   const validData = data.filter((v) => typeof v === "number" && Number.isFinite(v));
   if (validData.length < 2) return null;
@@ -147,7 +147,12 @@ function TableSparkline({ data, isPositive }: { data?: number[]; isPositive: boo
     })
     .join(" ");
 
-  const color = isPositive ? "var(--color-positive)" : "var(--color-negative)";
+  const color =
+    tone === "positive"
+      ? "var(--color-positive)"
+      : tone === "negative"
+        ? "var(--color-negative)"
+        : "var(--text-muted)";
 
   return (
     <svg
@@ -1067,7 +1072,6 @@ export function ScreenerPage({
               <tbody>
                 {results.map((stock) => {
                   const changeValueTone = changeTone(stock.changePercent);
-                  const isPos = changeValueTone === "positive";
                   const isSelected = selectedTickers.has(stock.ticker);
                   return (
                     <tr
@@ -1155,7 +1159,7 @@ export function ScreenerPage({
                       </td>
 
                       <td style={{ textAlign: "center" }}>
-                        <TableSparkline data={stock.sparkline} isPositive={isPos} />
+                        <TableSparkline data={stock.sparkline} tone={changeValueTone} />
                       </td>
 
                       <td
@@ -1259,7 +1263,6 @@ export function ScreenerPage({
           >
             {results.map((stock) => {
               const mobileTone = changeTone(stock.changePercent);
-              const isPos = mobileTone === "positive";
               const isSelected = selectedTickers.has(stock.ticker);
               return (
                 <article
@@ -1332,7 +1335,7 @@ export function ScreenerPage({
                       </div>
                     </div>
                     <div className="screener-mobile-sparkline">
-                      <TableSparkline data={stock.sparkline} isPositive={isPos} />
+                      <TableSparkline data={stock.sparkline} tone={mobileTone} />
                     </div>
                   </div>
 

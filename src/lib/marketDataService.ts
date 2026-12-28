@@ -26,6 +26,7 @@ import {
   fetchWithNetworkMark,
   isCalendarDate,
   isRecord,
+  isValidTicker,
   readJsonBody,
   releaseResponse,
 } from "./apiContract";
@@ -1826,15 +1827,22 @@ export function normalizeMarketOverview(raw: unknown): MarketOverviewData | null
             // N-1: 合成サンプルは配信時刻を持たない。時刻が同梱されていても
             // 捨てる (偽装鮮度を表示経路に流さない)。
             const isSample = (item as { isSample?: unknown }).isSample === true;
+            const rawPublishedTimestamp =
+              typeof item.publishedTimestamp === "string" ? item.publishedTimestamp : "";
             return {
               id: item.id as string,
               title: item.title as string,
               source: item.source as string,
               publishedAt: isSample ? "" : (item.publishedAt as string),
+              // An unparseable timestamp would render as "たった今" in the
+              // relative-time formatter, fabricating freshness. Only pass
+              // values that parse to a real instant; otherwise the UI falls
+              // back to publishedAt / "配信時刻不明".
               publishedTimestamp:
                 !isSample &&
-                typeof (item as { publishedTimestamp?: unknown }).publishedTimestamp === "string"
-                  ? ((item as { publishedTimestamp: string }).publishedTimestamp)
+                rawPublishedTimestamp &&
+                Number.isFinite(Date.parse(rawPublishedTimestamp))
+                  ? rawPublishedTimestamp
                   : undefined,
               url: safeUrl,
               relatedTicker:
@@ -2069,6 +2077,17 @@ export function getCachedStockFundamentals(ticker: string): StockQuoteFundamenta
   if (cached) {
     stockFundamentalsClientCache.delete(norm);
   }
+  // The screener universe can hold thousands of rows while the fundamentals
+  // cache is bounded to 500 entries, so the newest screener fetch used to
+  // preload only its tail. Consult the full screener snapshot as a second
+  // read path instead of returning static baseline data for the rest.
+  if (
+    screenerUniverseClientIndex &&
+    Date.now() - screenerUniverseFetchedAt < SCREENER_UNIVERSE_CACHE_TTL_MS
+  ) {
+    const row = screenerUniverseClientIndex.get(norm);
+    if (row) return row;
+  }
   return getStockFundamentals(ticker);
 }
 
@@ -2076,6 +2095,8 @@ export function getCachedStockFundamentals(ticker: string): StockQuoteFundamenta
  * Cache for entire screener universe fetched from /api/stocks/screener.
  */
 let screenerUniverseClientCache: StockQuoteFundamentals[] | null = null;
+/** Normalized-ticker lookup over the full screener snapshot (not the bounded 500-entry cache). */
+let screenerUniverseClientIndex: Map<string, StockQuoteFundamentals> | null = null;
 let screenerUniverseFetchedAt = 0;
 let screenerFailureUntil = 0;
 const SCREENER_FAILURE_COOLDOWN_MS = 30_000;
@@ -2085,6 +2106,7 @@ export const SCREENER_UNIVERSE_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export function clearScreenerUniverseClientCache(): void {
   screenerUniverseClientCache = null;
+  screenerUniverseClientIndex = null;
   screenerUniverseFetchedAt = 0;
   screenerFailureUntil = 0;
 }
@@ -2578,6 +2600,7 @@ export async function fetchScreenerStocks(
 ): Promise<StockQuoteFundamentals[]> {
   if (forceRefresh) {
     screenerUniverseClientCache = null;
+    screenerUniverseClientIndex = null;
     screenerUniverseFetchedAt = 0;
     screenerFailureUntil = 0;
   }
@@ -2592,10 +2615,13 @@ export async function fetchScreenerStocks(
   // The cached universe expired: it must be fetched again instead of being
   // served for the whole session.
   screenerUniverseClientCache = null;
+  screenerUniverseClientIndex = null;
   screenerUniverseFetchedAt = 0;
 
   if (Date.now() < screenerFailureUntil && !forceRefresh) {
-    return runStockScreener(options);
+    // The static baseline has no live provenance: flag every row so the UI
+    // never advertises it as LIVE or offers its static price as a real one.
+    return runStockScreener(options, getBaselineScreenerUniverse());
   }
 
   const isBrowser = typeof globalThis !== "undefined" && "window" in globalThis;
@@ -2625,6 +2651,7 @@ export async function fetchScreenerStocks(
               (item): item is Record<string, unknown> =>
                 isRecord(item) &&
                 typeof item.ticker === "string" &&
+                isValidTicker(normalizeTicker(item.ticker)) &&
                 typeof item.price === "number" &&
                 Number.isFinite(item.price) &&
                 item.price > 0,
@@ -2644,6 +2671,9 @@ export async function fetchScreenerStocks(
                 return cacheStockFundamentals(raw, baseline, ticker, fetchedAt);
               });
               screenerUniverseClientCache = sanitizedRows;
+              screenerUniverseClientIndex = new Map(
+                sanitizedRows.map((row) => [normalizeTicker(row.ticker), row]),
+              );
               screenerUniverseFetchedAt = fetchedAt;
               screenerFailureUntil = 0;
               return runStockScreener(options, sanitizedRows);
@@ -2661,7 +2691,21 @@ export async function fetchScreenerStocks(
     screenerFailureUntil = Date.now() + SCREENER_FAILURE_COOLDOWN_MS;
   }
 
-  return runStockScreener(options);
+  return runStockScreener(options, getBaselineScreenerUniverse());
+}
+
+/**
+ * The static baseline screener universe with explicit demo provenance.
+ *
+ * `runStockScreener(options)` without a universe uses the same rows, but most
+ * POPULAR_STOCKS anchors are not flagged by `getStockFundamentals`, which let
+ * the fallback path advertise itself as LIVE and expose its static prices.
+ */
+function getBaselineScreenerUniverse(): StockQuoteFundamentals[] {
+  return POPULAR_STOCKS.map((stock) => ({
+    ...getStockFundamentals(stock.ticker),
+    isDemoData: true,
+  }));
 }
 
 const CALENDAR_CACHE_KEY = "indexforge:calendar:cache:v1";

@@ -816,7 +816,9 @@ export class Tutorial3DScene {
     if (this.isDestroyed) return;
     this.isReducedMotion = enabled;
     if (enabled) {
-      this.isAutoRotatePaused = true;
+      // Do not rewrite isAutoRotatePaused here: it is owned by the React
+      // parent, and leaving it true after reduced motion is turned off made
+      // the scene stay paused while the UI showed "running".
       this.currentRadius = this.targetRadius;
       this.currentTheta = this.targetTheta;
       this.currentPhi = this.targetPhi;

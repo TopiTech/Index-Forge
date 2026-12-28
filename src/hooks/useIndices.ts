@@ -331,20 +331,13 @@ export function useIndices() {
       setError(null);
 
       abortRef.current = controller;
-      let res: Response;
-      try {
-        // Transport failures are marked inside the helper; the outer catch
-        // reports the connection hint while the fallback below is unchanged.
-        res = await fetchWithNetworkMark(`${API_BASE}/indices`, {
-          headers: getIndicesRequestHeaders(cachedIndices),
-          signal: controller.signal,
-          timeoutMs: INDICES_REQUEST_TIMEOUT_MS,
-        });
-      } finally {
-        if (abortRef.current === controller) {
-          abortRef.current = null;
-        }
-      }
+      // Transport failures are marked inside the helper; the outer catch
+      // reports the connection hint while the fallback below is unchanged.
+      const res = await fetchWithNetworkMark(`${API_BASE}/indices`, {
+        headers: getIndicesRequestHeaders(cachedIndices),
+        signal: controller.signal,
+        timeoutMs: INDICES_REQUEST_TIMEOUT_MS,
+      });
 
       if (res.status === 304) {
         // Not Modified: local cached indices are completely up-to-date!
@@ -434,6 +427,12 @@ export function useIndices() {
       }
       return fallback;
     } finally {
+      // Keep abortRef reachable until the body has been consumed (or the
+      // request failed): releasing it right after headers meant an unmount or
+      // a newer request could no longer cancel a stalled body stream.
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
       if (isCurrentRequest()) {
         // The loading flag is released here (and not in the catch) so an
         // aborted request cannot leave the screen in the skeleton state. It is

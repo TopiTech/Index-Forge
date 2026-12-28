@@ -39,8 +39,22 @@ export function toSafeDownloadFileName(raw: unknown, fallback = "download"): str
   // the user portion modest so total length stays filesystem-safe. Clamp by
   // code points so an astral character (emoji) is never split into lone
   // surrogates at the boundary.
-  const clamped = Array.from(cleaned).slice(0, 80).join("");
-  return clamped.length > 0 ? clamped : fallback;
+  const cleanedChars = Array.from(cleaned);
+  if (cleanedChars.length === 0) return fallback;
+
+  // Keep a trailing extension (".json", ".csv", ".ics", ...) even when the
+  // base name has to be clamped: truncating the whole string used to drop the
+  // extension as soon as the base exceeded the budget.
+  const extensionMatch = /\.[A-Za-z0-9]{1,10}$/.exec(cleaned);
+  const extensionChars = extensionMatch ? Array.from(extensionMatch[0]) : [];
+  const hasBaseBeforeExtension = cleanedChars.length > extensionChars.length;
+  const extension = extensionChars.length > 0 && hasBaseBeforeExtension ? extensionChars.join("") : "";
+  const baseChars = extension
+    ? cleanedChars.slice(0, cleanedChars.length - extensionChars.length)
+    : cleanedChars;
+  const maxBaseLength = Math.max(1, 80 - Array.from(extension).length);
+  const clampedBase = baseChars.slice(0, maxBaseLength).join("");
+  return clampedBase.length > 0 ? `${clampedBase}${extension}` : fallback;
 }
 
 /**

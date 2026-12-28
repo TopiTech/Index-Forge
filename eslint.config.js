@@ -46,6 +46,7 @@ export default tseslint.config(
       },
     },
     rules: {
+      ...react.configs.flat.recommended.rules,
       "react/prop-types": "off",
       "react/react-in-jsx-scope": "off",
     },

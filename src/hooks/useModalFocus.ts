@@ -72,6 +72,10 @@ function getBackgroundElements(dialog: HTMLElement): HTMLElement[] {
       // Another open dialog's overlay is a sibling, not background: hiding it
       // would make the topmost dialog unreachable in the a11y tree.
       child.querySelector("[data-modal-dialog]") === null &&
+      // Toasts are a global notification layer, not page background: making
+      // them inert/aria-hidden hides live-region messages and disables their
+      // close buttons while any modal is open.
+      !child.classList.contains("toast-container") &&
       child.tagName !== "SCRIPT" &&
       child.tagName !== "STYLE",
   );
@@ -286,8 +290,11 @@ export function useModalFocus<T extends HTMLElement>(
 
       // Prefer the element this dialog was opened from; when a chained dialog
       // replaced it in the same commit that element is already detached, so
-      // fall back to the last target known to be connected.
-      const preferred = isRestorableElement(previousActiveElement) ? previousActiveElement : null;
+      // fall back to the last target known to be connected. A still-connected
+      // opener inside another open dialog is valid too (nested dialog).
+      const isConnectedTarget = (element: HTMLElement | null): element is HTMLElement =>
+        !!element && element.isConnected && element !== document.body;
+      const preferred = isConnectedTarget(previousActiveElement) ? previousActiveElement : null;
       const fallback = isRestorableElement(lastConnectedRestoreTarget)
         ? lastConnectedRestoreTarget
         : null;

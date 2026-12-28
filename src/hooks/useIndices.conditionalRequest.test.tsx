@@ -135,6 +135,52 @@ describe("useIndices conditional requests", () => {
     expect(getCapturedSignal()?.aborted).toBe(true);
   });
 
+  it("keeps the request abortable while the response body is still being read", async () => {
+    let capturedSignal: AbortSignal | null = null;
+    const bodyControl: { resolve: ((value: string) => void) | null } = { resolve: null };
+    const pendingBody = new Promise<string>((resolve) => {
+      bodyControl.resolve = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        capturedSignal = init?.signal ?? null;
+        const response = new Response("[]", {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+        // jsdom's Response exposes a null body; a real network response has a
+        // readable body, which is what keeps fetchWithNetworkMark's lifecycle
+        // installed through body consumption.
+        Object.defineProperty(response, "body", { value: {} });
+        Object.defineProperty(response, "text", {
+          value: () => pendingBody,
+          configurable: true,
+        });
+        return response;
+      }),
+    );
+    const getSignal = (): AbortSignal | null => capturedSignal;
+
+    function Harness() {
+      useIndices();
+      return <span data-testid="mounted">mounted</span>;
+    }
+
+    const { unmount } = render(<Harness />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(getSignal()).not.toBeNull();
+    expect(getSignal()?.aborted).toBe(false);
+
+    unmount();
+    expect(getSignal()?.aborted).toBe(true);
+    bodyControl.resolve?.("[]");
+  });
+
   it("aborts the superseded list request instead of leaving it running", async () => {
     const signals: AbortSignal[] = [];
     vi.stubGlobal(

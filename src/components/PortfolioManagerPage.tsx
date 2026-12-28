@@ -165,6 +165,7 @@ export function PortfolioManagerPage({
     onExpire: () => {
       setAuthError(null);
       setAdminLockout(false);
+      setRemainingAttempts(null);
     },
   });
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
@@ -559,6 +560,11 @@ export function PortfolioManagerPage({
           fxEntry[1].price > 0
         ) {
           setUsdJpyRate(fxEntry[1].price);
+        } else {
+          // No usable live FX rate in this refresh: drop a previously fetched
+          // rate so the UI falls back to the disclosed reference rate instead
+          // of keeping a stale value labeled as real-time.
+          setUsdJpyRate(undefined);
         }
       } finally {
         if (mountedRef.current && requestId === requestIdRef.current) {

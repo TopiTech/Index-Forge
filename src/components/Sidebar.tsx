@@ -135,11 +135,11 @@ export function Sidebar({
         });
 
         const handleKeyDown = (event: KeyboardEvent) => {
+            // A modal above the drawer owns Escape and Tab. Closing the drawer
+            // or trapping focus while a dialog is open would fight the dialog's
+            // own keyboard handling.
+            if (document.querySelector("[data-modal-dialog]")) return;
             if (event.key === "Escape") {
-                // A modal above the drawer owns Escape. Closing both with one
-                // keypress leaves the user on a different screen than expected.
-                // App.tsx removes its duplicate listener separately.
-                if (document.querySelector("[data-modal-dialog]")) return;
                 event.preventDefault();
                 onRequestClose();
                 return;

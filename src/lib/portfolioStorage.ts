@@ -4,6 +4,7 @@
  */
 
 import { getStockFundamentals, isMacroAsset } from "./marketDataService";
+import { isValidTicker } from "./apiContract";
 import { safeRandomId } from "./randomId";
 import { getStockCurrency } from "./currency";
 import { allocateIntegerWeights } from "./weights";
@@ -218,7 +219,7 @@ function sanitizePosition(raw: unknown): PortfolioPosition | null {
   const record = raw as Record<string, unknown>;
 
   const ticker = typeof record.ticker === "string" ? normalizeTicker(record.ticker) : "";
-  if (!ticker) return null;
+  if (!isValidTicker(ticker)) return null;
 
   // JSON numbers only: `Number(value)` also coerces booleans (`true` -> 1),
   // single-element arrays (`[100]` -> 100) and numeric strings. Persisted
@@ -306,7 +307,7 @@ export function sanitizeWatchlist(raw: unknown): string[] {
   for (const entry of raw) {
     if (typeof entry !== "string") continue;
     const ticker = normalizeTicker(entry);
-    if (!ticker || seen.has(ticker)) continue;
+    if (!isValidTicker(ticker) || seen.has(ticker)) continue;
     seen.add(ticker);
     result.push(ticker);
   }
@@ -722,11 +723,16 @@ export function calculatePortfolioSummary(
     // market value is built from a static anchor (KNOWN_STOCK_ANCHORS) or the
     // acquisition cost. That number must never read as live market data.
     const usedAnchorPrice = !hasLiveQuote && !hasPersistedPrice;
+    // A live quote is real unless it explicitly says isDemoData: true. The
+    // sanitized API row omits the flag (undefined) for live data, so testing
+    // only `live?.isDemoData !== undefined` fell through to the static
+    // baseline's isDemoData (true for unanchored tickers) and mislabeled live
+    // holdings as reference values.
     const isDemoData = usedAnchorPrice
       ? true
-      : live?.isDemoData !== undefined
-        ? live.isDemoData
-        : fund.isDemoData;
+      : live
+        ? live.isDemoData === true
+        : fund.isDemoData === true;
 
     return {
       ...pos,

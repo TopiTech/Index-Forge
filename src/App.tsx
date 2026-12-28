@@ -553,6 +553,10 @@ function AppContent({
     const frame = window.requestAnimationFrame(() => initialTarget?.focus());
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      // A modal above the drawer owns Escape and Tab. Without this guard the
+      // capture-phase drawer handler closed the drawer and trapped Tab even
+      // while e.g. the search modal was on top of it.
+      if (document.querySelector("[data-modal-dialog]")) return;
       if (event.key === "Escape") {
         event.preventDefault();
         setIsSidebarOpen(false);
@@ -786,6 +790,7 @@ function AppContent({
     initialIndexHandledRef.current = true;
   }, [indices, loadingIndices, selectIndex]);
 
+  const selectedIndexId = selectedIndex?.id ?? null;
   // Keep URL query parameters synchronized with dashboard state
   useEffect(() => {
     if (currentView !== "dashboard" || typeof window === "undefined") return;
@@ -793,8 +798,17 @@ function AppContent({
     // now would replace `?index=<unknown id>` with whatever fallback index is
     // selected and destroy the link the user arrived with.
     if (!initialIndexHandledRef.current || pendingIndexIdRef.current) return;
+    // An unsaved preview index only exists in memory: writing its `temp-...`
+    // id into `?index=` produced a URL that can never resolve on reload and
+    // left the mount-time deep link pending forever (which also froze every
+    // later URL sync for timeframe/benchmark). Only persisted indices (those
+    // present in the authoritative list) belong in the URL.
+    const urlIndexId =
+      selectedIndexId && indices.some((index) => index.id === selectedIndexId)
+        ? selectedIndexId
+        : null;
     const targetQuery = buildDashboardQuery(window.location.search, {
-      indexId: selectedIndex?.id ?? null,
+      indexId: urlIndexId,
       benchmark: selectedBenchmark,
       timeframe,
     });
@@ -803,7 +817,7 @@ function AppContent({
     if (currentUrl !== targetUrl) {
       window.history.replaceState(window.history.state, "", targetUrl);
     }
-  }, [currentView, selectedIndex?.id, selectedBenchmark, timeframe]);
+  }, [currentView, selectedIndexId, indices, selectedBenchmark, timeframe]);
 
   // Sync state when user navigates using browser back / forward buttons
   useEffect(() => {
@@ -1075,7 +1089,10 @@ function AppContent({
       calculationUpdatedAt,
       loading: loadingBenchmark || loadingCalc,
       syncing,
-      hasSyncWarning: syncWarnings.length > 0,
+      // Calculation sync warnings belong to the dashboard only; passing them
+      // to other views leaked "(一部銘柄の取得に失敗)" next to unrelated
+      // page timestamps.
+      hasSyncWarning: currentView === "dashboard" && syncWarnings.length > 0,
       typeLabel: "日足終値",
       isAuthModalOpen,
       onOpenAuthModal: () => setIsAuthModalOpen(true),
@@ -1089,6 +1106,7 @@ function AppContent({
       loadingCalc,
       syncing,
       syncWarnings.length,
+      currentView,
       isAuthModalOpen,
     ],
   );

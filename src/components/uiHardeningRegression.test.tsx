@@ -93,6 +93,7 @@ vi.mock("./TurnstileWidget", async () => {
       });
     },
   );
+  TurnstileWidget.displayName = "TurnstileWidget";
   return { TurnstileWidget };
 });
 

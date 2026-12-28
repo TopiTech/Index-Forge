@@ -15,39 +15,52 @@ export type PageView =
   | "about";
 
 /**
+ * Canonicalize a pathname for view matching: collapse trailing slashes so
+ * `/market/` resolves exactly like `/market` instead of falling through to
+ * the dashboard. The root path stays `/`.
+ */
+export function normalizePathname(pathname: string): string {
+  const raw = typeof pathname === "string" ? pathname : "";
+  if (!raw || raw === "/") return "/";
+  const trimmed = raw.replace(/\/+$/, "");
+  return trimmed || "/";
+}
+
+/**
  * Parses pathname and search parameters to determine the current view.
  */
 export function parseViewFromLocation(pathname: string, search: string = ""): PageView {
+  const path = normalizePathname(pathname);
   const params = new URLSearchParams(search);
   const pageParam = params.get("page");
 
-  if (pathname === "/market" || pageParam === "market") return "market";
-  if (pathname === "/stock" || pathname.startsWith("/stock/") || pageParam === "stock") return "stock";
-  if (pathname === "/screener" || pageParam === "screener") return "screener";
-  if (pathname === "/calendar" || pageParam === "calendar") return "calendar";
+  if (path === "/market" || pageParam === "market") return "market";
+  if (path === "/stock" || path.startsWith("/stock/") || pageParam === "stock") return "stock";
+  if (path === "/screener" || pageParam === "screener") return "screener";
+  if (path === "/calendar" || pageParam === "calendar") return "calendar";
 
-  if (pathname === "/admin" || pageParam === "admin") return "admin";
+  if (path === "/admin" || pageParam === "admin") return "admin";
   if (
-    pathname === "/about" ||
-    pathname === "/profile" ||
+    path === "/about" ||
+    path === "/profile" ||
     pageParam === "about" ||
     pageParam === "profile"
   ) {
     return "about";
   }
-  if (pathname === "/portfolio" || pageParam === "portfolio") {
+  if (path === "/portfolio" || pageParam === "portfolio") {
     return "portfolio";
   }
-  if (pathname === "/disclaimer" || pageParam === "disclaimer") return "disclaimer";
+  if (path === "/disclaimer" || pageParam === "disclaimer") return "disclaimer";
   if (
-    pathname === "/builder" ||
-    pathname === "/simulator" ||
+    path === "/builder" ||
+    path === "/simulator" ||
     pageParam === "builder" ||
     pageParam === "simulator"
   ) {
     return "builder";
   }
-  if (pathname === "/tutorial" || pageParam === "tutorial") return "tutorial";
+  if (path === "/tutorial" || pageParam === "tutorial") return "tutorial";
   return "dashboard";
 }
 

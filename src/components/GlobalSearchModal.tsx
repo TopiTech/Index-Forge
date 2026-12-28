@@ -138,6 +138,11 @@ export function getRecentSearches(): RecentSearchItem[] {
   }
 }
 
+/** Remove the display-only suffix so repeated selection never stacks it. */
+function stripRecentSubtitleSuffix(subtitle: string): string {
+  return subtitle.replace(/(?: · 最近閲覧)+$/, "");
+}
+
 export function saveRecentSearch(item: Omit<RecentSearchItem, "timestamp">): void {
   const storage = safeLocalStorage();
   if (!storage) return;
@@ -287,15 +292,18 @@ export function GlobalSearchModal({
     if (!q) {
       if (activeCategory === "ALL") {
         // Prepend recent searches if any exist
-        const recentPicks = recentSearches.map((r) => ({
-          type: r.type,
-          id: r.id,
-          title: r.title,
-          subtitle: `${r.subtitle} · 最近閲覧`,
-          market: r.market,
-          isRecent: true,
-          raw: { ticker: r.id, name: r.title, theme: r.subtitle },
-        }));
+        const recentPicks = recentSearches.map((r) => {
+          const subtitle = stripRecentSubtitleSuffix(r.subtitle);
+          return {
+            type: r.type,
+            id: r.id,
+            title: r.title,
+            subtitle: `${subtitle} · 最近閲覧`,
+            market: r.market,
+            isRecent: true,
+            raw: { ticker: r.id, name: r.title, theme: subtitle },
+          };
+        });
 
         const recentIds = new Set(recentSearches.map((r) => r.id));
 
@@ -378,6 +386,7 @@ export function GlobalSearchModal({
       activeCategory === "STANDARD" ||
       activeCategory === "GROWTH" ||
       activeCategory === "US";
+    const isMacroCategory = activeCategory === "MACRO";
 
     const matchedMacro = isStockCategory
       ? []
@@ -413,10 +422,12 @@ export function GlobalSearchModal({
 
     // Comprehensive 4,500+ Stock Universe in-memory search
     const targetMarket = isStockCategory ? activeCategory : undefined;
-    const universeResults = searchStockUniverse(query, {
-      limit: 25,
-      market: targetMarket,
-    });
+    const universeResults = isMacroCategory
+      ? []
+      : searchStockUniverse(query, {
+          limit: 25,
+          market: targetMarket,
+        });
 
     const matchedStocks = universeResults.map((stock) => {
       const popularPreset = POPULAR_STOCKS.find(
@@ -438,24 +449,25 @@ export function GlobalSearchModal({
       };
     });
 
-    const matchedIndices = isStockCategory
-      ? []
-      : availableIndices
-          .filter(
-            (idx) =>
-              idx.id.toLowerCase().includes(q) ||
-              idx.name.toLowerCase().includes(q) ||
-              (idx.description && idx.description.toLowerCase().includes(q)),
-          )
-          .slice(0, 4)
-          .map((idx) => ({
-            type: "index" as const,
-            id: idx.id,
-            title: idx.name,
-            subtitle: `カスタム指数 · ${idx.basket.length}銘柄`,
-            market: "INDEX" as StockMarket,
-            raw: idx,
-          }));
+    const matchedIndices =
+      isStockCategory || isMacroCategory
+        ? []
+        : availableIndices
+            .filter(
+              (idx) =>
+                idx.id.toLowerCase().includes(q) ||
+                idx.name.toLowerCase().includes(q) ||
+                (idx.description && idx.description.toLowerCase().includes(q)),
+            )
+            .slice(0, 4)
+            .map((idx) => ({
+              type: "index" as const,
+              id: idx.id,
+              title: idx.name,
+              subtitle: `カスタム指数 · ${idx.basket.length}銘柄`,
+              market: "INDEX" as StockMarket,
+              raw: idx,
+            }));
 
     const upperQuery =
       normalizeSearchQuery(query).toUpperCase() || q.toUpperCase();
@@ -464,7 +476,7 @@ export function GlobalSearchModal({
     const hasExactMacro = matchedMacro.some((m) => m.id.toUpperCase() === upperQuery);
 
     const customStockResult =
-      isTickerPattern && !hasExactTicker && !hasExactMacro
+      !isMacroCategory && isTickerPattern && !hasExactTicker && !hasExactMacro
         ? [
             {
               type: "stock" as const,
@@ -502,7 +514,7 @@ export function GlobalSearchModal({
         saveRecentSearch({
           id: item.id,
           title: item.title,
-          subtitle: item.subtitle,
+          subtitle: stripRecentSubtitleSuffix(item.subtitle),
           type: item.type,
           market: item.market,
         });

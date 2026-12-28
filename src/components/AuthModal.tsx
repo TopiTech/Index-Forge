@@ -72,8 +72,10 @@ export function AuthModal({
       if (authModeRef.current === "admin") {
         setError(null);
       }
-      // The countdown ended: the administrator login is available again.
+      // The countdown ended: the administrator login is available again and
+      // the server starts a fresh attempt window.
       setAdminLockout(false);
+      setRemainingAttempts(null);
     },
   });
 

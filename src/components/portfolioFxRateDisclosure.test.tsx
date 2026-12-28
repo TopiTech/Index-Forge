@@ -130,6 +130,31 @@ describe("PortfolioManagerPage FX rate disclosure (S9)", () => {
     expect(screen.getByText(/1 USD ≒ 150\.25 円/)).toBeTruthy();
   });
 
+  it("drops a previous live FX rate when a later refresh gets only demo/fallback FX", async () => {
+    let fxCalls = 0;
+    fetchStockFundamentals.mockImplementation(async (ticker: string) => {
+      if (ticker.toUpperCase() === "USDJPY=X") {
+        fxCalls += 1;
+        return fxCalls === 1
+          ? quote("USDJPY=X", 150.25)
+          : { ...quote("USDJPY=X", 155), isDemoData: true };
+      }
+      return quote(ticker, 100);
+    });
+    seedUsdPosition();
+
+    render(page());
+    await act(async () => {});
+
+    expect(screen.getAllByText(/リアルタイム為替市場レート適用/).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "更新" }));
+    await act(async () => {});
+
+    expect(screen.queryByText(/リアルタイム為替市場レート適用/)).toBeNull();
+    expect(screen.getAllByText(/基準参考レート/).length).toBeGreaterThan(0);
+  });
+
   it("labels the fallback constant as a reference rate, never as real-time", async () => {
     fetchStockFundamentals.mockRejectedValue(new Error("offline"));
     seedUsdPosition();

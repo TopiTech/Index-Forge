@@ -178,4 +178,51 @@ describe("useSimulation loading ownership (S2)", () => {
     });
     expect(loading).toBe(false);
   });
+
+  it("manual refresh inside the debounce window cancels the pending non-force fetch", async () => {
+    let calculateCalls = 0;
+    const pendingCalculation = deferred<Response>();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/sync-prices")) return jsonResponse({ ok: true, results: [] });
+        if (url.includes("/api/calculate")) {
+          calculateCalls += 1;
+          return pendingCalculation.promise;
+        }
+        if (url.includes("/api/snapshot")) return snapshotResponse();
+        return jsonResponse({});
+      }),
+    );
+
+    vi.useFakeTimers();
+    render(<Harness items={BASKET_A} />);
+
+    // The mount effect armed a 250ms debounce. A manual refresh started
+    // immediately afterwards must own the request and cancel that timer.
+    await act(async () => {
+      void runSimulation(true);
+      for (let i = 0; i < 30; i++) {
+        await Promise.resolve();
+      }
+    });
+    expect(calculateCalls).toBe(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+      for (let i = 0; i < 30; i++) {
+        await Promise.resolve();
+      }
+    });
+    expect(calculateCalls).toBe(1);
+
+    pendingCalculation.resolve(calculateResponse("7203", 100));
+    await act(async () => {
+      for (let i = 0; i < 30; i++) {
+        await Promise.resolve();
+      }
+    });
+  });
 });

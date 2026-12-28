@@ -1,6 +1,13 @@
 import type { BasketItem, PricePoint, RiskMetrics, StockDetail, StockSeries } from "../types";
 import { normalizeTicker, normalizeWeights } from "./indexEngine";
 
+function compareDateStrings(a: string, b: string): number {
+  const aTime = Date.parse(a);
+  const bTime = Date.parse(b);
+  if (!Number.isNaN(aTime) && !Number.isNaN(bTime)) return aTime - bTime;
+  return a.localeCompare(b);
+}
+
 function normalizeAnalyticsSeries(
   series: PricePoint[] | undefined,
   useValue: boolean,
@@ -175,9 +182,14 @@ export function calculateRiskMetrics(
   // 6. ベータ値 (対ベンチマーク)
   let beta: number | null = null;
   if (benchmarkSeries && benchmarkSeries.length >= 2) {
-    const sortedBench = [...benchmarkSeries]
-      .filter((p) => typeof p.close === "number" && Number.isFinite(p.close) && p.close > 0)
-      .sort((a, b) => a.date.localeCompare(b.date));
+    // benchmarkSeries was already normalized (filtered and ordered) above.
+    // Re-sorting with localeCompare here broke non-ISO but parseable dates
+    // ("2026-1-9" sorts after "2026-1-10") that the normalizer had ordered
+    // chronologically, producing a benchmark series the forward-fill could
+    // not match to the custom series.
+    const sortedBench = benchmarkSeries.filter(
+      (p) => typeof p.close === "number" && Number.isFinite(p.close) && p.close > 0,
+    );
 
     // ベンチマーク市場（例: 米国S&P 500や為替）と日本市場の祝日差異によるデータ脱落を防ぐため、
     // 自作指数の日付軸に沿ってベンチマーク価格をフォワードフィル（前営業日終値補完）する。
@@ -185,7 +197,7 @@ export function calculateRiskMetrics(
     let lastBenchPrice: number | null = null;
     let bIdx = 0;
     for (const pt of customSeries) {
-      while (bIdx < sortedBench.length && sortedBench[bIdx].date <= pt.date) {
+      while (bIdx < sortedBench.length && compareDateStrings(sortedBench[bIdx].date, pt.date) <= 0) {
         lastBenchPrice = sortedBench[bIdx].close;
         bIdx++;
       }

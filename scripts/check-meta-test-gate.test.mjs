@@ -81,6 +81,20 @@ describe("meta-test gate: pin detection", () => {
     expect(vars.has("parsedData")).toBe(false);
   });
 
+  it("tracks typed in-file read helpers (arrow and function declarations)", () => {
+    const text = `
+      function readRepoFile(rel: string): string { return readFileSync(rel, "utf8"); }
+      const readTyped = (rel: string): string => readFileSync(rel, "utf8");
+      const fromFunction = readRepoFile("a");
+      const fromArrow = readTyped("b");
+    `;
+    const vars = propagateDerivedVars(text, collectSourceTextVars(text));
+    expect(vars.has("readRepoFile")).toBe(true);
+    expect(vars.has("readTyped")).toBe(true);
+    expect(vars.has("fromFunction")).toBe(true);
+    expect(vars.has("fromArrow")).toBe(true);
+  });
+
   it("finds plain, derived, negative and positional pins on source text", () => {
     const text = `
       const src = readFileSync("A.tsx", "utf8");

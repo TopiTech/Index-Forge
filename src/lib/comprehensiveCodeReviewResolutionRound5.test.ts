@@ -1,7 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import {
+  fetchYahooQuote,
   formatTickerPrice,
   formatTickerChange,
   formatTickerChangePercent,
@@ -20,10 +21,6 @@ describe("Comprehensive Code Review Resolution Round 5", () => {
   );
   const calendarTsx = readFileSync(
     resolve(rootDir, "src/components/CalendarPage.tsx"),
-    "utf-8",
-  );
-  const internalImplTs = readFileSync(
-    resolve(rootDir, "worker/internal-impl.ts"),
     "utf-8",
   );
 
@@ -190,11 +187,39 @@ describe("Comprehensive Code Review Resolution Round 5", () => {
       expect(formatTickerChangePercent(Number.NaN)).toBe("0.00%");
     });
 
-    it("internal-impl.ts calculates 4-decimal precision for sub-10 non-JPY FX pairs", () => {
-      expect(internalImplTs).toContain("const isSubTenFx = isFx && !isJpyFx;");
-      expect(internalImplTs).toContain("const decimals = isSubTenFx ? 4 : 2;");
-      expect(internalImplTs).toContain("const change = Number((price - prevClose).toFixed(decimals));");
-      expect(internalImplTs).toContain("price: Number(price.toFixed(decimals)),");
+    it("calculates 4-decimal precision for sub-10 non-JPY FX pairs in live quotes", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          new Response(
+            JSON.stringify({
+              chart: {
+                result: [
+                  {
+                    meta: { regularMarketPrice: 1.23456, chartPreviousClose: 1.23006 },
+                    timestamp: [],
+                    indicators: { quote: [{ close: [] }] },
+                  },
+                ],
+              },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          ),
+        ),
+      );
+
+      const eurUsd = await fetchYahooQuote("FX:EURUSD");
+      expect(eurUsd?.price).toBe(1.2346);
+      expect(eurUsd?.change).toBe(0.0045);
+
+      // JPY pairs keep 2 decimals.
+      const usdJpy = await fetchYahooQuote("USDJPY=X");
+      expect(usdJpy?.price).toBe(1.23);
+      expect(usdJpy?.change).toBe(0);
     });
   });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });

@@ -189,6 +189,38 @@ describe("BUG-06: AdminDashboard basket weight draft input & alert roles", () =>
     const pwdError = await screen.findByText(/パスワードは8〜100文字で入力してください/);
     expect(pwdError.closest('[role="alert"]')).not.toBeNull();
   });
+
+  it("requires the current admin password before calling /api/admin/admin-password", async () => {
+    const fetchSpy = vi.mocked(globalThis.fetch);
+    render(
+      <ToastProvider>
+        <AdminDashboard
+          indices={[sampleIndex]}
+          onBackToApp={vi.fn()}
+          onRefreshIndices={vi.fn(async () => {})}
+          saveCustomIndex={vi.fn(async () => ({ ok: true }))}
+          deleteCustomIndex={vi.fn(async () => ({ ok: true }))}
+        />
+      </ToastProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: /管理者設定/ }));
+    const currentInput = await screen.findByLabelText("現在の管理者パスワード (確認用)");
+    expect(currentInput.getAttribute("placeholder")).toBe("現在のパスワード (必須)");
+    fireEvent.change(screen.getByLabelText("新しい管理者パスワード"), {
+      target: { value: "NewAdminPassword123!" },
+    });
+    fireEvent.change(screen.getByLabelText("新しい管理者パスワード（確認）"), {
+      target: { value: "NewAdminPassword123!" },
+    });
+    fireEvent.submit(currentInput.closest("form") as HTMLFormElement);
+
+    const error = await screen.findByText("現在の管理者パスワードを入力してください");
+    expect(error.closest('[role="alert"]')).not.toBeNull();
+    expect(
+      fetchSpy.mock.calls.some(([input]) => String(input).includes("/api/admin/admin-password")),
+    ).toBe(false);
+  });
 });
 
 describe("BUG-07: PortfolioManagerPage ticker name resolution, empty CSV feedback, and a11y", () => {

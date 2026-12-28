@@ -2271,9 +2271,11 @@ export async function revokeAdminSessionsForAccount(env: Env, accountId: string)
   try {
     await env.DB.prepare("DELETE FROM admin_sessions WHERE account_id = ?").bind(accountId).run();
   } catch (err) {
-    if (!isMissingTableError(err, "admin_sessions")) {
-      console.error("Failed to revoke admin sessions for account:", err);
-    }
+    if (isMissingTableError(err, "admin_sessions")) return;
+    // A revocation failure is a security failure: callers must not answer 200
+    // as if the account's sessions were gone.
+    console.error("Failed to revoke admin sessions for account:", err);
+    throw err;
   }
 }
 
@@ -2282,9 +2284,39 @@ export async function revokeAllAdminSessions(env: Env): Promise<void> {
   try {
     await env.DB.prepare("DELETE FROM admin_sessions").run();
   } catch (err) {
-    if (!isMissingTableError(err, "admin_sessions")) {
-      console.error("Failed to revoke all admin sessions:", err);
-    }
+    if (isMissingTableError(err, "admin_sessions")) return;
+    console.error("Failed to revoke all admin sessions:", err);
+    throw err;
+  }
+}
+
+export type AdminSessionRotationResult =
+  | { ok: true; token: string }
+  | { ok: false; reason: "revoke" | "issue" };
+
+/**
+ * Revoke every existing administrator session and issue a fresh one for the
+ * caller after a master credential rotation.
+ *
+ * The two writes are reported separately so the endpoint never claims the
+ * rotation fully succeeded when either half failed: a failed revocation must
+ * not be hidden behind a new token, and a failed issuance must not be
+ * reported as a generic 500 after the credential was already changed.
+ */
+export async function rotateAdminSessionsAfterCredentialChange(
+  env: Env,
+  accountId: string,
+  ip: string,
+): Promise<AdminSessionRotationResult> {
+  try {
+    await revokeAllAdminSessions(env);
+  } catch {
+    return { ok: false, reason: "revoke" };
+  }
+  try {
+    return { ok: true, token: await createAdminSession(env, accountId, ip) };
+  } catch {
+    return { ok: false, reason: "issue" };
   }
 }
 
@@ -2586,7 +2618,12 @@ export function setMemoryCache(key: string, data: unknown, ttlSeconds: number): 
   // still succeeds, it is only recomputed on the next call. Admitting them
   // would let one multi-MB basket response evict every other cached value (or
   // the whole isolate) instead of costing a single recomputation.
-  if (bytes > MAX_MEMORY_CACHE_ENTRY_BYTES || bytes > maxTotalBytes) return;
+  if (bytes > MAX_MEMORY_CACHE_ENTRY_BYTES || bytes > maxTotalBytes) {
+    // The previous value for this key must not survive an update that cannot
+    // be cached: callers would keep reading the stale payload until its TTL.
+    targetMap.delete(key);
+    return;
+  }
 
   const now = Date.now();
   // Delete first: overwriting an existing key must not corrupt byte tracking
@@ -2868,10 +2905,7 @@ export async function fetchYahooQuote(symbol: string): Promise<YahooQuoteSummary
       prevClose = price;
     }
 
-    const isFx = symbol.endsWith("=X") || symbol.startsWith("FX_");
-    const isJpyFx = isFx && symbol.includes("JPY");
-    const isSubTenFx = isFx && !isJpyFx;
-    const decimals = isSubTenFx ? 4 : 2;
+    const decimals = isSubTenFxSymbol(symbol) ? 4 : 2;
 
     const change = Number((price - prevClose).toFixed(decimals));
     const changePercent = prevClose > 0 ? Number(((change / prevClose) * 100).toFixed(2)) : 0;
@@ -2891,8 +2925,7 @@ export async function fetchAllTickerQuotes(
   prevQuotes?: Map<string, TickerPriceQuote>,
 ): Promise<TickerPriceQuote[]> {
   const promises = TICKER_MAPPINGS.map(async (mapping) => {
-    const isSubTenFx = mapping.symbol.endsWith("=X") && !mapping.symbol.includes("JPY");
-    const decimals = isSubTenFx ? 4 : 2;
+    const decimals = isSubTenFxSymbol(mapping.symbol) ? 4 : 2;
     try {
       const quote = await fetchYahooQuote(mapping.symbol);
       if (quote) {
@@ -7126,13 +7159,20 @@ export default {
           // A role change, deactivation, or password change must not leave a live administrator
           // session behind: the session check already joins is_active/role, but
           // revoking is immediate and also covers a later reactivation or password change.
+          // Use `activeInput` (not `isActive`): the `is_active` alias is a
+          // documented input form and must revoke sessions just the same.
           if (
             role === "admin" ||
             role === "user" ||
-            isActive !== undefined ||
+            activeInput !== undefined ||
             (typeof password === "string" && password.trim().length > 0)
           ) {
-            await revokeAdminSessionsForAccount(env, id);
+            try {
+              await revokeAdminSessionsForAccount(env, id);
+            } catch (revokeErr) {
+              console.error("Failed to revoke sessions after password update:", revokeErr);
+              return json({ error: AUTH_SERVICE_UNAVAILABLE_MESSAGE }, 503, request);
+            }
           }
 
           return json({ ok: true }, 200, request);
@@ -7261,9 +7301,25 @@ export default {
           // Every issued session is bound to the old credential. Revoke them
           // all so a stolen/leaked session cannot survive a master password
           // change.
-          await revokeAllAdminSessions(env);
-          const ip = getClientIp(request);
-          const newAdminToken = await createAdminSession(env, auth.id || "admin-master", ip);
+          const rotation = await rotateAdminSessionsAfterCredentialChange(
+            env,
+            auth.id || "admin-master",
+            getClientIp(request),
+          );
+          if (!rotation.ok) {
+            if (rotation.reason === "revoke") {
+              return json({ error: AUTH_SERVICE_UNAVAILABLE_MESSAGE }, 503, request);
+            }
+            return json(
+              {
+                error:
+                  "管理者パスワードは変更されましたが、新しい管理者セッションを発行できませんでした。もう一度ログインしてください",
+              },
+              503,
+              request,
+            );
+          }
+          const newAdminToken = rotation.token;
           const newExpiresAtMs = Date.now() + ADMIN_SESSION_TTL_SECONDS * 1000;
 
           return json(
@@ -7359,9 +7415,25 @@ export default {
           }
           // The second factor changed: previously issued sessions proved the
           // old one, so they must not keep authorizing administrative calls.
-          await revokeAllAdminSessions(env);
-          const ip = getClientIp(request);
-          const newAdminToken = await createAdminSession(env, auth.id || "admin-master", ip);
+          const rotation = await rotateAdminSessionsAfterCredentialChange(
+            env,
+            auth.id || "admin-master",
+            getClientIp(request),
+          );
+          if (!rotation.ok) {
+            if (rotation.reason === "revoke") {
+              return json({ error: AUTH_SERVICE_UNAVAILABLE_MESSAGE }, 503, request);
+            }
+            return json(
+              {
+                error:
+                  "秘密の暗号は変更されましたが、新しい管理者セッションを発行できませんでした。もう一度ログインしてください",
+              },
+              503,
+              request,
+            );
+          }
+          const newAdminToken = rotation.token;
           const newExpiresAtMs = Date.now() + ADMIN_SESSION_TTL_SECONDS * 1000;
 
           return json(
@@ -7394,6 +7466,8 @@ export default {
 
           let totalUsers = 0;
           let activeUsers = 0;
+          let activeAdminUsers = 0;
+          let activeGeneralUsers = 0;
           let adminUsers = 0;
           // Each probe reports whether it actually succeeded: claiming
           // CONNECTED while every count query failed hid D1 outages from the
@@ -7412,7 +7486,14 @@ export default {
               const row = r as { role?: string; is_active?: number; count?: number };
               const c = Number(row.count) || 0;
               totalUsers += c;
-              if (row.is_active === 1) activeUsers += c;
+              if (row.is_active === 1) {
+                activeUsers += c;
+                if (row.role === "admin") {
+                  activeAdminUsers += c;
+                } else {
+                  activeGeneralUsers += c;
+                }
+              }
               if (row.role === "admin") adminUsers += c;
             }
             passwordsProbeOk = true;
@@ -7463,6 +7544,8 @@ export default {
             avgConstituentsPerIndex,
             userPasswordsCount: totalUsers,
             activeUsersCount: activeUsers,
+            activeAdminUsersCount: activeAdminUsers,
+            activeGeneralUsersCount: activeGeneralUsers,
             adminUsersCount: adminUsers,
             cacheStats: {
               hits: cacheHits,
@@ -8628,7 +8711,13 @@ export default {
             return json({ error: RATE_LIMIT_ERROR_MESSAGE }, 429, request);
           }
 
-          const cachedIndices = getMemoryCache<unknown>("api:indices");
+          // Same freshness contract as the other cached GET endpoints: an
+          // explicit refresh must bypass the 15s in-memory list cache.
+          const forceRefresh =
+            url.searchParams.get("refresh") !== null ||
+            requestsFreshCalculation(request);
+
+          const cachedIndices = forceRefresh ? null : getMemoryCache<unknown>("api:indices");
           if (cachedIndices) {
             const etag = await generateETag(JSON.stringify(cachedIndices));
             if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
@@ -10076,7 +10165,7 @@ export default {
       }
 
       // 未知のAPIエンドポイントは404 JSONを返却（静的アセットへのフォールスルーを防止）
-      if (url.pathname.startsWith("/api/")) {
+      if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
         return json({ error: ENDPOINT_NOT_FOUND_MESSAGE }, 404, request);
       }
 

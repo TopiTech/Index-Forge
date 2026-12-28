@@ -38,13 +38,17 @@ export function allocateIntegerWeights(
         Number.isFinite(value) && value > 0 ? value : 0,
     );
     const sum = magnitudes.reduce((acc, value) => acc + value, 0);
+    // Huge finite magnitudes can overflow the sum to Infinity; dividing by it
+    // would zero every share and leave the result short of effectiveTotal.
+    // Treat an unusable sum as the equal-share case instead.
+    const hasUsableSum = Number.isFinite(sum) && sum > 0;
 
     // Reserve 1 unit per entry so every constituent keeps a non-zero weight,
     // then proportionally split what remains.
     const reserve = n;
     const pool = Math.max(0, effectiveTotal - reserve);
     const shares = magnitudes.map((value) =>
-        sum > 0 ? (value / sum) * pool : pool / n,
+        hasUsableSum ? (value / sum) * pool : pool / n,
     );
 
     const result = shares.map((share) => 1 + Math.floor(share));

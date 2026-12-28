@@ -75,10 +75,10 @@ export function collectSourceTextVars(text) {
   // In-file helper wrappers around file reads (e.g.
   // `const readSrc = (rel: string) => readFileSync(resolve(here, rel), "utf8");`)
   // produce source text just like the underlying read.
-  for (const m of text.matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\([^)]*\)\s*=>\s*[^;\n]*readFile/g)) {
+  for (const m of text.matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\([^)]*\)\s*(?::[^=\n]+)?=>\s*[^;\n]*readFile/g)) {
     vars.add(m[1]);
   }
-  for (const m of text.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{[^}]{0,300}?readFile/g)) {
+  for (const m of text.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*(?::[^{\n]+)?\{[^}]{0,300}?readFile/g)) {
     vars.add(m[1]);
   }
   return vars;

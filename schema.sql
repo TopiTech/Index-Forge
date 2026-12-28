@@ -133,9 +133,10 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
 CREATE INDEX IF NOT EXISTS idx_admin_sessions_account_id ON admin_sessions(account_id);
 CREATE INDEX IF NOT EXISTS idx_admin_sessions_expires_at ON admin_sessions(expires_at);
 
--- Per-IP, per-UTC-day budget for /api/sync-prices. The endpoint is
--- unauthenticated and each ticker costs an external fetch plus D1 writes, so it
--- needs a bound that survives isolate restarts (unlike the in-memory limiter).
+-- Per-IP, per-JST-day (YYYY-MM-DD, Asia/Tokyo) budget for /api/sync-prices.
+-- The endpoint is unauthenticated and each ticker costs an external fetch plus
+-- D1 writes, so it needs a bound that survives isolate restarts (unlike the
+-- in-memory limiter).
 CREATE TABLE IF NOT EXISTS sync_quota (
     ip TEXT NOT NULL,
     day TEXT NOT NULL,

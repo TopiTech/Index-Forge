@@ -386,6 +386,23 @@ describe("position id uniqueness (H-6)", () => {
     expect(ids.size).toBe(100);
   });
 
+  it("prefers an explicit live quote over the baseline's isDemoData for unknown tickers", () => {
+    const position: PortfolioPosition = {
+      id: "pos-live-unknown",
+      ticker: "UNKNOWN9999",
+      name: "未知銘柄",
+      shares: 10,
+      averageCost: 1000,
+    };
+    const liveQuotes = new Map([
+      ["UNKNOWN9999", { price: 1234, change: 10, name: "未知銘柄" }],
+    ]);
+
+    const summary = calculatePortfolioSummary([position], { liveQuotes, usdJpyRate: 155 });
+    expect(summary.positions[0].isDemoData).toBe(false);
+    expect(summary.positions[0].currentPrice).toBe(1234);
+  });
+
   it("keeps ids unique across a module reload at the same millisecond", async () => {
     // The old Date.now()+counter scheme reset its counter on every reload,
     // so two identical lots added in the same millisecond collided. Randomness

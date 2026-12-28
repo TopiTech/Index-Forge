@@ -1,4 +1,4 @@
-import { parseViewFromLocation } from "./navigation";
+import { normalizePathname, parseViewFromLocation } from "./navigation";
 
 /**
  * Manages tutorial completion state and determines whether the tutorial should be shown on initial launch.
@@ -92,7 +92,7 @@ export interface LaunchConditionOptions {
  */
 export function shouldShowTutorialOnLaunch(options?: LaunchConditionOptions): boolean {
   const win = getGlobalWindow();
-  const pathname = options?.pathname ?? win?.location?.pathname ?? "/";
+  const pathname = normalizePathname(options?.pathname ?? win?.location?.pathname ?? "/");
   const search = options?.search ?? win?.location?.search ?? "";
 
   const params = new URLSearchParams(search);

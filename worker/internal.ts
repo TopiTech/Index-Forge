@@ -52,6 +52,7 @@ export {
   verifyAdminSecretCode,
   verifyAdminSecretCodeDetailed,
   AUTH_SERVICE_UNAVAILABLE_MESSAGE,
+  ENDPOINT_NOT_FOUND_MESSAGE,
   checkAdminLoginLockout,
   recordAdminLoginFailure,
   resetAdminLoginAttempts,
@@ -69,6 +70,7 @@ export {
   revokeAdminSession,
   revokeAdminSessionsForAccount,
   revokeAllAdminSessions,
+  rotateAdminSessionsAfterCredentialChange,
   // Price synchronisation limits (SEC-11)
   MAX_SYNC_TICKERS_PER_REQUEST,
   SYNC_DAILY_TICKER_BUDGET,
