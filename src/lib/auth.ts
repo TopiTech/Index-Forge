@@ -698,6 +698,13 @@ export async function changeAdminSecretCode(
     const parsedSecretBody: unknown = await readJsonBody(res);
     const data: Record<string, unknown> = isRecord(parsedSecretBody) ? parsedSecretBody : {};
     if (!res.ok || data.ok !== true) {
+      if (res.status === 403) {
+        clearAdminSession();
+        return {
+          ok: false,
+          error: ADMIN_SESSION_EXPIRED_MESSAGE,
+        };
+      }
       return {
         ok: false,
         error: extractApiErrorMessage(data, "秘密の暗号の更新に失敗しました"),
@@ -714,6 +721,14 @@ export async function changeAdminSecretCode(
     return { ok: false, error: msg };
   }
 }
+
+/**
+ * Message shown when the administrator session is no longer accepted.
+ * Single-sourced here so AdminDashboard, EditPasswordModal, and auth helpers
+ * present the exact same message.
+ */
+export const ADMIN_SESSION_EXPIRED_MESSAGE =
+  "管理者セッションの有効期限が切れました。再度ログインしてください。";
 
 /**
  * Extract a displayable message from an API error body.

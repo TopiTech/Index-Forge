@@ -10,6 +10,26 @@
         (target.tagName === "SCRIPT" || target.tagName === "LINK");
       if (!isScriptOrLink) return;
 
+      // Only recover for same-origin application scripts/stylesheets so third-party
+      // widget/font/ad-blocker failures (TradingView, Turnstile, etc.) never force-reload
+      // a healthy SPA.
+      let rawUrl = "";
+      if (target.tagName === "SCRIPT") {
+        rawUrl = target.getAttribute("src") || "";
+      } else {
+        const rel = (target.getAttribute("rel") || "").toLowerCase();
+        if (rel && rel !== "stylesheet" && rel !== "modulepreload") return;
+        rawUrl = target.getAttribute("href") || "";
+      }
+      if (rawUrl) {
+        try {
+          const resolved = new URL(rawUrl, window.location.origin);
+          if (resolved.origin !== window.location.origin) return;
+        } catch {
+          return;
+        }
+      }
+
       const retryKey = `asset_reload_retry_${window.location.pathname}`;
       // sessionStorage may be unavailable (blocked storage); a throw here
       // would break the recovery path from inside the capture-phase listener.

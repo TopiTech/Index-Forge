@@ -52,6 +52,13 @@ export function AuthModal({
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const authModeRef = useRef(authMode);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
   useEffect(() => {
     authModeRef.current = authMode;
   }, [authMode]);
@@ -61,6 +68,8 @@ export function AuthModal({
       setPassword("");
       setSecretCode("");
       setTurnstileToken("");
+      setShowPassword(false);
+      setShowSecretCode(false);
     }
   }, [isOpen]);
   const {
@@ -158,6 +167,7 @@ export function AuthModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || loading) return;
     setError(null);
 
     if (authMode === "admin") {
@@ -187,11 +197,14 @@ export function AuthModal({
           secretCode.normalize("NFC").trim(),
           turnstileToken.trim(),
         );
+        if (!isMountedRef.current) return;
 
         if (res.ok) {
           setPassword("");
           setSecretCode("");
           setTurnstileToken("");
+          setShowPassword(false);
+          setShowSecretCode(false);
           // A successful administrator login means the lockout is over.
           syncLockout(false, 0);
           setAdminLockout(false);
@@ -220,10 +233,13 @@ export function AuthModal({
           }
         }
       } catch (err) {
+        if (!isMountedRef.current) return;
         // A rejected login must release the busy state so cancel/retry work.
         setError(err instanceof Error ? err.message : "管理者認証に失敗しました");
       } finally {
-        setIsSubmitting(false);
+        if (isMountedRef.current) {
+          setIsSubmitting(false);
+        }
       }
     } else {
       // General User Login flow (Password only)
@@ -235,17 +251,22 @@ export function AuthModal({
       setIsSubmitting(true);
       try {
         const res = await login(password.trim());
+        if (!isMountedRef.current) return;
         if (res.ok) {
           setPassword("");
+          setShowPassword(false);
           if (onSuccess) onSuccess();
           onClose();
         } else if (!res.cancelled) {
           setError(res.error || "パスワードが正しくありません");
         }
       } catch (err) {
+        if (!isMountedRef.current) return;
         setError(err instanceof Error ? err.message : "認証処理中にエラーが発生しました");
       } finally {
-        setIsSubmitting(false);
+        if (isMountedRef.current) {
+          setIsSubmitting(false);
+        }
       }
     }
   };
@@ -629,8 +650,8 @@ export function AuthModal({
             }
             style={{
               minWidth: 110,
-              background: authMode === "admin" ? "var(--neon-cyan, #00e5ff)" : undefined,
-              color: authMode === "admin" ? "#0a0e17" : undefined,
+              background: authMode === "admin" ? "var(--accent-color, #00e5ff)" : undefined,
+              color: authMode === "admin" ? "var(--text-on-accent, #0a0e17)" : undefined,
               fontWeight: 600,
             }}
           >

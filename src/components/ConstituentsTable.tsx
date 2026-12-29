@@ -179,11 +179,14 @@ export function ConstituentsTable({
           success(`銘柄「${stockName} (${ticker})」を削除しました`);
         }
       } catch (err) {
+        if (!isMountedRef.current) return;
         const message = err instanceof Error ? err.message : "銘柄の削除に失敗しました";
         setTableError(message);
         toastError(message);
       } finally {
-        setDeletingStock(false);
+        if (isMountedRef.current) {
+          setDeletingStock(false);
+        }
       }
     }
   };
@@ -226,18 +229,21 @@ export function ConstituentsTable({
     const detailsMap = new Map(stockDetails.map((d) => [d.ticker.trim().toUpperCase(), d]));
     const normalized = normalizeWeights(basket);
 
+    const finiteOrZero = (v: unknown): number =>
+      typeof v === "number" && Number.isFinite(v) ? v : 0;
+
     return normalized.map((item) => {
       const detail = detailsMap.get(item.ticker.trim().toUpperCase());
       return {
         ticker: item.ticker,
         name: item.name,
         theme: item.theme || "その他",
-        weight: item.weight,
-        currentPrice: detail?.currentPrice ?? 0,
-        change: detail?.change ?? 0,
-        changePct: detail?.changePct ?? 0,
-        contributionPt: detail?.contributionPt ?? 0,
-        contributionPct: detail?.contributionPct ?? 0,
+        weight: finiteOrZero(item.weight),
+        currentPrice: finiteOrZero(detail?.currentPrice),
+        change: finiteOrZero(detail?.change),
+        changePct: finiteOrZero(detail?.changePct),
+        contributionPt: finiteOrZero(detail?.contributionPt),
+        contributionPct: finiteOrZero(detail?.contributionPct),
         sparkline: detail?.sparkline ?? [],
         isDemoData: detail?.isDemoData,
       };

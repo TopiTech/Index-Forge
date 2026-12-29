@@ -35,11 +35,15 @@ declare global {
 }
 
 let turnstileLoadPromise: Promise<boolean> | null = null;
+let turnstileLoadGeneration = 0;
 
 function loadTurnstileScript(): Promise<boolean> {
   if (typeof window === "undefined") return Promise.resolve(false);
   if (window.turnstile) return Promise.resolve(true);
   if (turnstileLoadPromise) return turnstileLoadPromise;
+
+  const generation = ++turnstileLoadGeneration;
+  let ownedScript: HTMLScriptElement | null = null;
 
   turnstileLoadPromise = new Promise<boolean>((resolve) => {
     let resolved = false;
@@ -65,9 +69,10 @@ function loadTurnstileScript(): Promise<boolean> {
         delete window.onloadTurnstileCallback;
       }
       if (!success) {
-        turnstileLoadPromise = null;
-        const failedScript = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
-        failedScript?.remove();
+        if (generation === turnstileLoadGeneration) {
+          turnstileLoadPromise = null;
+        }
+        ownedScript?.remove();
       }
       resolve(success);
     };
@@ -76,6 +81,7 @@ function loadTurnstileScript(): Promise<boolean> {
 
     const existingScript = document.querySelector<HTMLScriptElement>('script[src*="challenges.cloudflare.com/turnstile"]');
     if (existingScript) {
+      ownedScript = existingScript;
       if (window.turnstile) {
         finish(true);
         return;
@@ -87,6 +93,7 @@ function loadTurnstileScript(): Promise<boolean> {
       script.async = true;
       script.defer = true;
       script.onerror = () => finish(false);
+      ownedScript = script;
       document.head.appendChild(script);
     }
 
@@ -120,6 +127,7 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetRef, TurnstileWidgetPro
     const handleRetry = useCallback(() => {
       setLoadError(null);
       if (!window.turnstile) {
+        turnstileLoadGeneration += 1;
         turnstileLoadPromise = null;
         const failedScript = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
         failedScript?.remove();
@@ -134,6 +142,10 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetRef, TurnstileWidgetPro
         } catch (e) {
           console.warn("Failed to reset Turnstile widget:", e);
         }
+      } else if (turnstileLoadPromise !== null && !window.turnstile) {
+        // Script is still loading: do not tear down the in-flight <script>
+        // tag; let it finish loading and render the widget cleanly.
+        return;
       } else {
         handleRetry();
       }

@@ -177,7 +177,8 @@ export function StockDetailPage({
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
       setStock(data);
       setFetchFailed(false);
-      setLastUpdatedAt(Date.now());
+      // DATA-26: only record a live update timestamp when real data arrived.
+      setLastUpdatedAt(data.isDemoData ? null : Date.now());
 
       // 初回ロードでデモフォールバックだった場合、Worker側Crumbウォームアップ完了直後の実データを1回自動再取得
       if (data.isDemoData && !forceRefresh && hasAutoRetriedRef.current !== targetTicker) {
@@ -882,9 +883,19 @@ export function StockDetailPage({
               </thead>
               <tbody>
                 {(stock.historicalFinances ?? []).map((f, idx) => {
+                  const hasRevenue = typeof f.revenue === "number" && Number.isFinite(f.revenue);
+                  const hasOpIncome =
+                    typeof f.operatingIncome === "number" && Number.isFinite(f.operatingIncome);
+                  const hasNetIncome =
+                    typeof f.netIncome === "number" && Number.isFinite(f.netIncome);
                   const rawOpMargin =
-                    f.revenue > 0 ? Number(((f.operatingIncome / f.revenue) * 100).toFixed(1)) : 0;
-                  const opMargin = normalizeRoundedZero(rawOpMargin, 1).toFixed(1);
+                    hasRevenue && hasOpIncome && f.revenue > 0
+                      ? Number(((f.operatingIncome / f.revenue) * 100).toFixed(1))
+                      : 0;
+                  const opMargin =
+                    hasRevenue && hasOpIncome && f.revenue > 0
+                      ? `${normalizeRoundedZero(rawOpMargin, 1).toFixed(1)}%`
+                      : "--";
                   const isLatest = idx === (stock.historicalFinances?.length ?? 1) - 1;
                   
                   // 1株配当の決定:
@@ -911,8 +922,8 @@ export function StockDetailPage({
                     : stock.market === "US"
                     ? (rawDps === 0 ? "0.00" : Number(rawDps).toFixed(2))
                     : (rawDps === 0 ? "0" : Number.isInteger(rawDps) ? String(rawDps) : Number(rawDps).toFixed(1));
-                  const isOpLoss = typeof f.operatingIncome === "number" && f.operatingIncome < 0;
-                  const isNetLoss = typeof f.netIncome === "number" && f.netIncome < 0;
+                  const isOpLoss = hasOpIncome && f.operatingIncome < 0;
+                  const isNetLoss = hasNetIncome && f.netIncome < 0;
 
                   return (
                     <tr key={f.fiscalYear} style={{ background: isLatest ? "rgba(56, 189, 248, 0.05)" : "transparent" }}>
@@ -920,7 +931,7 @@ export function StockDetailPage({
                         {f.fiscalYear}
                       </td>
                       <td style={{ textAlign: "right" }} className="mono">
-                        {Number.isFinite(f.revenue) ? f.revenue.toLocaleString() : "---"}
+                        {hasRevenue ? f.revenue.toLocaleString() : "---"}
                       </td>
                       <td
                         style={{
@@ -929,7 +940,7 @@ export function StockDetailPage({
                         }}
                         className="mono"
                       >
-                        {f.operatingIncome.toLocaleString()}
+                        {hasOpIncome ? f.operatingIncome.toLocaleString() : "---"}
                       </td>
                       <td
                         style={{
@@ -938,7 +949,7 @@ export function StockDetailPage({
                         }}
                         className="mono bold"
                       >
-                        {opMargin}%
+                        {opMargin}
                       </td>
                       <td
                         style={{
@@ -947,7 +958,7 @@ export function StockDetailPage({
                         }}
                         className="mono"
                       >
-                        {f.netIncome.toLocaleString()}
+                        {hasNetIncome ? f.netIncome.toLocaleString() : "---"}
                       </td>
                       <td style={{ textAlign: "right" }} className="mono">
                         {f.eps !== null && f.eps !== undefined && Number.isFinite(f.eps)

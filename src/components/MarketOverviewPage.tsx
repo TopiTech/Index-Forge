@@ -718,10 +718,13 @@ export function MarketOverviewPage({
           <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             {data.sectors.map((sector) => {
               // A flat sector (0.00%) is neutral: no colour, no sign, no bar.
-              const sectorTone = changeTone(sector.changePercent);
+              const safeSectorPct = Number.isFinite(sector.changePercent)
+                ? sector.changePercent
+                : 0;
+              const sectorTone = changeTone(safeSectorPct);
               const isPos = sectorTone === "positive";
               const isNeg = sectorTone === "negative";
-              const barWidth = Math.min(100, Math.abs(sector.changePercent) * 25);
+              const barWidth = Math.min(100, Math.abs(safeSectorPct) * 25);
               return (
                 <div key={sector.name} className="market-sector-row" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                   <span style={{ width: "110px", fontSize: "0.85rem", fontWeight: 500 }} className="market-sector-name ellipsis">

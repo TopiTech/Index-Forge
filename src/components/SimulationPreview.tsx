@@ -51,9 +51,9 @@ function toneColor(value: number): string {
       : "var(--text-primary)";
 }
 
-/** Signed percentage text; a zero value is printed as `0` without a `+`. */
+/** Signed percentage text; a zero value is printed as `0%` without a `+`. */
 function signedPctText(value: number): string {
-  if (changeTone(value) === "neutral") return "0";
+  if (changeTone(value) === "neutral") return "0%";
   return `${value > 0 ? "+" : ""}${value}%`;
 }
 
@@ -82,8 +82,15 @@ export function buildSimulationChartData(
 ): SimulationChartPoint[] {
   if (filteredCustomSeries.length === 0) return [];
 
+  const safeBase =
+    typeof baseValue === "number" && Number.isFinite(baseValue) && baseValue > 0
+      ? baseValue
+      : 1000;
+  const rawFirst = filteredCustomSeries[0].value ?? filteredCustomSeries[0].close;
   const customBase =
-    filteredCustomSeries[0].value ?? filteredCustomSeries[0].close ?? baseValue;
+    typeof rawFirst === "number" && Number.isFinite(rawFirst) && rawFirst > 0
+      ? rawFirst
+      : safeBase;
 
   // Create a benchmark lookup map by date
   const benchmarkMap = new Map(filteredBenchmarkSeries.map((b) => [b.date, b.close]));
@@ -612,7 +619,9 @@ export function SimulationPreview({
                       <span style={{ color: "var(--text-primary)" }}>{item.name}</span>
                     </td>
                     <td style={{ padding: "6px 8px", textAlign: "right" }} className="mono">
-                      {item.weight.toFixed(1)}%
+                      {typeof item.weight === "number" && Number.isFinite(item.weight)
+                        ? `${item.weight.toFixed(1)}%`
+                        : "--"}
                     </td>
                     <td
                       style={{

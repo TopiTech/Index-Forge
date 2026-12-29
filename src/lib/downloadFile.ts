@@ -3,7 +3,12 @@
  * and revoking it asynchronously after a delay to prevent race conditions.
  */
 export function downloadBlob(blob: Blob, filename: string): void {
-  if (typeof document === "undefined" || typeof URL === "undefined") {
+  if (
+    typeof document === "undefined" ||
+    !document.body ||
+    typeof URL === "undefined" ||
+    typeof URL.createObjectURL !== "function"
+  ) {
     return;
   }
   const url = URL.createObjectURL(blob);
@@ -15,10 +20,16 @@ export function downloadBlob(blob: Blob, filename: string): void {
     a.click();
   } finally {
     // Always detach the anchor and release the object URL, even when click()
-    // throws: a leaked blob URL keeps the Blob alive for the document lifetime.
-    if (a.parentNode === document.body) document.body.removeChild(a);
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-    }, 1000);
+    // or DOM cleanup throws: a leaked blob URL keeps the Blob alive for the
+    // document lifetime.
+    try {
+      if (document.body && a.parentNode === document.body) {
+        document.body.removeChild(a);
+      }
+    } finally {
+      setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 1000);
+    }
   }
 }

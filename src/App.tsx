@@ -1117,19 +1117,21 @@ function AppContent({
   );
 
   const commonSearchModal = isSearchModalOpen ? (
-    // The palette is a separate chunk. A null fallback made ⌘K look broken on
-    // a cold cache, so the shell below renders immediately and the pending
-    // open survives until the chunk has loaded.
-    <Suspense fallback={<SearchModalLoadingShell onClose={() => setIsSearchModalOpen(false)} />}>
-      <GlobalSearchModal
-        isOpen={isSearchModalOpen}
-        onClose={() => setIsSearchModalOpen(false)}
-        onNavigate={navigateTo}
-        availableIndices={indices}
-        onAddToIndex={handleAddStockToIndex}
-        onAddToWatchlist={handleAddToWatchlist}
-      />
-    </Suspense>
+    // The palette is a separate chunk. Wrap it in its own ViewErrorBoundary so
+    // a chunk-load failure on a stale deploy or transient offline state never
+    // crashes the healthy page underneath, and resets cleanly when reopened.
+    <ViewErrorBoundary resetKey={isSearchModalOpen ? "search-open" : "search-closed"}>
+      <Suspense fallback={<SearchModalLoadingShell onClose={() => setIsSearchModalOpen(false)} />}>
+        <GlobalSearchModal
+          isOpen={isSearchModalOpen}
+          onClose={() => setIsSearchModalOpen(false)}
+          onNavigate={navigateTo}
+          availableIndices={indices}
+          onAddToIndex={handleAddStockToIndex}
+          onAddToWatchlist={handleAddToWatchlist}
+        />
+      </Suspense>
+    </ViewErrorBoundary>
   ) : null;
 
   const commonBuilderModal = (

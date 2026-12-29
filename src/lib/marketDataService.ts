@@ -2042,6 +2042,10 @@ function cacheStockFundamentals(
     for (const [key, entry] of stockFundamentalsClientCache) {
       if (now - entry.fetchedAt > STOCK_FUNDAMENTALS_CACHE_TTL_MS) {
         stockFundamentalsClientCache.delete(key);
+      } else {
+        // Entries are appended in chronological insertion order, so once a
+        // non-expired entry is reached the remaining entries are also fresh.
+        break;
       }
     }
     while (stockFundamentalsClientCache.size >= MAX_STOCK_FUNDAMENTALS_CLIENT_CACHE_ENTRIES) {
@@ -2393,6 +2397,37 @@ export async function fetchStockFundamentals(
             raw.price > 0
           ) {
             const baseline = getStockFundamentals(normTicker);
+            const sanitized = sanitizeStockFundamentals(raw, baseline, normTicker);
+            if (sanitized.isDemoData === true) {
+              // Do not pollute the 5-minute live cache with fallback/demo data
+              // returned over HTTP 200; record it in the short failure cooldown
+              // cache so recovery happens promptly once upstream is healthy.
+              stockFundamentalsFailureCache.delete(normTicker);
+              if (
+                stockFundamentalsFailureCache.size >= MAX_STOCK_FUNDAMENTALS_FAILURE_CACHE_ENTRIES
+              ) {
+                const now = Date.now();
+                for (const [key, entry] of stockFundamentalsFailureCache) {
+                  if (now - entry.failedAt > STOCK_FUNDAMENTALS_FAILURE_COOLDOWN_MS) {
+                    stockFundamentalsFailureCache.delete(key);
+                  } else {
+                    break;
+                  }
+                }
+                while (
+                  stockFundamentalsFailureCache.size >= MAX_STOCK_FUNDAMENTALS_FAILURE_CACHE_ENTRIES
+                ) {
+                  const oldestKey = stockFundamentalsFailureCache.keys().next().value;
+                  if (oldestKey === undefined) break;
+                  stockFundamentalsFailureCache.delete(oldestKey);
+                }
+              }
+              stockFundamentalsFailureCache.set(normTicker, {
+                failedAt: Date.now(),
+                fallback: sanitized,
+              });
+              return sanitized;
+            }
             const data = cacheStockFundamentals(raw, baseline, normTicker);
             stockFundamentalsFailureCache.delete(normTicker);
             return data;
@@ -2666,14 +2701,15 @@ export async function fetchScreenerStocks(
               // DATA-18: every screener row is sanitized through the same
               // helper as the fundamentals endpoint, and a row the Worker
               // served from its baseline is flagged as demo data so the UI can
-              // badge it (DATA-26 reads the flag).
+              // badge it (DATA-26 reads the flag). Keep full-universe rows in
+              // `screenerUniverseClientIndex` instead of thrashing the 500-slot
+              // individual fundamentals cache (which also risked polluting it
+              // with fallback rows).
               const sanitizedRows = valid.map((item) => {
                 const ticker = normalizeTicker(item.ticker as string);
-                // A baseline row is flagged before sanitization so the cached
-                // entry and the returned row carry the same provenance.
                 const raw = isFallbackStockRow(item) ? { ...item, isDemoData: true } : item;
                 const baseline = getStockFundamentals(ticker);
-                return cacheStockFundamentals(raw, baseline, ticker, fetchedAt);
+                return sanitizeStockFundamentals(raw, baseline, ticker);
               });
               screenerUniverseClientCache = sanitizedRows;
               screenerUniverseClientIndex = new Map(

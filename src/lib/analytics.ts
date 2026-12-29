@@ -50,22 +50,42 @@ export function calculateSMA(data: number[], window: number): (number | null)[] 
 
   for (let i = 0; i < data.length; i++) {
     const val = data[i];
-    const isFinite = typeof val === "number" && Number.isFinite(val);
-    if (isFinite) {
+    const isFiniteVal = typeof val === "number" && Number.isFinite(val);
+    if (isFiniteVal) {
       sum += val;
       validCount += 1;
     }
+    let needsRecalc = !Number.isFinite(sum);
     if (i >= win) {
       const outgoing = data[i - win];
       const wasFinite = typeof outgoing === "number" && Number.isFinite(outgoing);
       if (wasFinite) {
-        sum -= outgoing;
+        if (!needsRecalc) {
+          const prevAbs = Math.abs(sum);
+          sum -= outgoing;
+          // Recompute the window directly when subtracting a large value could
+          // cause catastrophic cancellation or when overflow poisoned `sum`.
+          if (!Number.isFinite(sum) || (prevAbs > 0 && Math.abs(outgoing) > 1e12)) {
+            needsRecalc = true;
+          }
+        }
         validCount -= 1;
       }
     }
     if (i >= win - 1) {
-      // Only emit a value when every element in the window is finite.
-      result.push(validCount === win ? Number((sum / win).toFixed(2)) : null);
+      if (validCount !== win) {
+        result.push(null);
+      } else {
+        if (needsRecalc) {
+          let recomputed = 0;
+          for (let j = i - win + 1; j <= i; j++) {
+            recomputed += data[j];
+          }
+          sum = recomputed;
+        }
+        const avg = sum / win;
+        result.push(Number.isFinite(avg) ? roundSafe(avg, 2) : null);
+      }
     } else {
       result.push(null);
     }

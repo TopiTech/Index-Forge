@@ -1114,7 +1114,7 @@ h3 {
 
 .btn-primary:hover {
   background: var(--accent-color);
-  color: #090d16;
+  color: var(--text-on-accent, #090d16);
   border-color: var(--accent-color);
   box-shadow: 0 0 16px var(--accent-glow);
 }
@@ -1122,7 +1122,7 @@ h3 {
 .btn-accent {
   background: var(--accent-color);
   border-color: var(--accent-color);
-  color: #090d16;
+  color: var(--text-on-accent, #090d16);
   font-weight: 700;
 }
 
@@ -1130,7 +1130,7 @@ h3 {
   background: var(--accent-text);
   border-color: var(--accent-text);
   box-shadow: 0 0 16px var(--accent-glow);
-  color: #090d16;
+  color: var(--text-on-accent, #090d16);
 }
 
 .btn-outline {
@@ -6326,7 +6326,7 @@ a.footer-creator-note:hover .footer-icon-accent {
 
 .tutorial-next-btn:hover {
   background: var(--accent-color);
-  color: #090d16;
+  color: var(--text-on-accent, #090d16);
   border-color: var(--accent-color);
   box-shadow: 0 0 16px var(--accent-glow);
 }

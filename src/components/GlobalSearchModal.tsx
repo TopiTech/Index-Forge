@@ -493,7 +493,12 @@ export function GlobalSearchModal({
           ]
         : [];
 
-    return [...matchedMacro, ...customStockResult, ...matchedStocks, ...matchedIndices];
+    const macroIdSet = new Set(matchedMacro.map((m) => m.id.toUpperCase()));
+    const dedupedMatchedStocks = matchedStocks.filter(
+      (s) => !macroIdSet.has(s.id.toUpperCase()),
+    );
+
+    return [...matchedMacro, ...customStockResult, ...dedupedMatchedStocks, ...matchedIndices];
   }, [query, activeCategory, availableIndices, recentSearches]);
 
   const MAX_SEARCH_RESULTS = 80;
@@ -575,7 +580,9 @@ export function GlobalSearchModal({
     const targetEl = listRef.current?.querySelector<HTMLElement>(
       `[data-result-index="${activeSelectedIndex}"]`,
     );
-    targetEl?.scrollIntoView({ block: "nearest" });
+    if (typeof targetEl?.scrollIntoView === "function") {
+      targetEl.scrollIntoView({ block: "nearest" });
+    }
   }, [activeSelectedIndex, isOpen, displayedResults.length]);
 
   if (!isOpen) return null;
@@ -652,7 +659,11 @@ export function GlobalSearchModal({
         </div>
 
         {/* Category Filter Bar */}
-        <div className="global-search-filter-bar">
+        <div
+          className="global-search-filter-bar"
+          role="group"
+          aria-label="検索カテゴリフィルター"
+        >
           {(
             [
               { id: "ALL", label: "すべて (4,500+)" },
@@ -666,6 +677,7 @@ export function GlobalSearchModal({
             <button
               key={cat.id}
               type="button"
+              aria-pressed={activeCategory === cat.id}
               className={`global-search-filter-btn ${activeCategory === cat.id ? "active" : ""}`}
               onClick={() => {
                 setActiveCategory(cat.id);

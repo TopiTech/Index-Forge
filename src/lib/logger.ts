@@ -41,10 +41,10 @@ const SENSITIVE_KEY_SOURCE = [
   "credentials?",
 ].join("|");
 
-const SENSITIVE_KEY_RE = new RegExp(`^(?:${SENSITIVE_KEY_SOURCE})$`, "i");
+const SENSITIVE_KEY_RE = new RegExp(`(?:^|[-_a-z0-9])(?:${SENSITIVE_KEY_SOURCE})$`, "i");
 
 const KEY_VALUE_RE = new RegExp(
-  `((["']?)((?:${SENSITIVE_KEY_SOURCE}))\\2)(\\s*[:=]\\s*)((?:(?:Bearer|Basic)\\s+)?(?:"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|[^\\s,;&}\\]]+))`,
+  `((["']?)([A-Za-z0-9_-]*(?:${SENSITIVE_KEY_SOURCE}))\\2)(\\s*[:=]\\s*)((?:(?:Bearer|Basic)\\s+)?(?:"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|[^\\s,;&}\\]]+))`,
   "gi",
 );
 

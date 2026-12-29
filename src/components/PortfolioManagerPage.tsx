@@ -263,8 +263,15 @@ export function PortfolioManagerPage({
       setPositions(loadPortfolioPositions());
       setWatchlist(loadWatchlist());
     } else {
+      // Invalidate any in-flight live quote fetch and clear session-scoped
+      // market state so previous session data cannot leak into logged-out UI.
+      requestIdRef.current += 1;
       setPositions([]);
       setWatchlist([]);
+      setLiveQuotes(new Map());
+      setUsdJpyRate(undefined);
+      setLastUpdatedAt(null);
+      setRefreshing(false);
     }
   }, [isAuthenticated]);
 
@@ -1293,8 +1300,8 @@ export function PortfolioManagerPage({
                     justifyContent: "center",
                     alignItems: "center",
                     gap: "6px",
-                    background: authMode === "admin" ? "var(--neon-cyan, #00e5ff)" : undefined,
-                    color: authMode === "admin" ? "#0a0e17" : undefined,
+                    background: authMode === "admin" ? "var(--accent-color, #00e5ff)" : undefined,
+                    color: authMode === "admin" ? "var(--text-on-accent, #0a0e17)" : undefined,
                     fontWeight: 600,
                   }}
                   disabled={
@@ -2094,90 +2101,105 @@ export function PortfolioManagerPage({
       {/* Tab 2: Watchlist */}
       {activeTab === "WATCHLIST" && (
         <div className="card" style={{ padding: "20px" }}>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-              gap: "12px",
-            }}
-          >
-            {watchlist.map((ticker) => {
-              const live = liveQuotes.get(normalizeTicker(ticker)) || liveQuotes.get(ticker.toUpperCase());
-              const fund = live ?? getStockFundamentals(normalizeTicker(ticker));
-              const watchTone = changeTone(fund.changePercent, 2);
-              return (
-                <article
-                  key={ticker}
-                  className="card interactive-card"
-                  style={{
-                    padding: "14px 16px",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: "12px",
-                    border: "1px solid var(--border-subtle)",
-                  }}
-                >
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <button
-                      type="button"
-                      style={{
-                        background: "none",
-                        border: 0,
-                        padding: 0,
-                        color: "inherit",
-                        font: "inherit",
-                        cursor: "pointer",
-                        textAlign: "left",
-                        width: "100%",
-                      }}
-                      aria-label={`${fund.name} (${ticker}) の詳細を見る`}
-                      onClick={() => onOpenStockDetail(ticker)}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                        <span className="mono bold">{ticker}</span>
-                        <span className="badge badge-default tiny mono">{fund.market}</span>
-                        {fund.isDemoData && (
-                          <span
-                            className="badge badge-default mono tiny"
-                            style={{ fontSize: "0.62rem", padding: "1px 5px" }}
-                            title="実データ未取得のため推計デモ値を表示しています"
-                          >
-                            参考値
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ marginTop: 2, fontWeight: 500 }}>{fund.name}</div>
-                      <div className="tiny muted">{fund.theme}</div>
-                    </button>
-                  </div>
+          {watchlist.length === 0 ? (
+            <div style={{ textAlign: "center", padding: "36px 16px" }}>
+              <p className="muted" style={{ marginBottom: "14px" }}>
+                監視中の銘柄がありません。気になる銘柄をウォッチリストに追加して値動きを追跡できます。
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onNavigate("screener")}
+              >
+                スクリーナーで銘柄を探す
+              </button>
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+                gap: "12px",
+              }}
+            >
+              {watchlist.map((ticker) => {
+                const live = liveQuotes.get(normalizeTicker(ticker)) || liveQuotes.get(ticker.toUpperCase());
+                const fund = live ?? getStockFundamentals(normalizeTicker(ticker));
+                const watchTone = changeTone(fund.changePercent, 2);
+                return (
+                  <article
+                    key={ticker}
+                    className="card interactive-card"
+                    style={{
+                      padding: "14px 16px",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: "12px",
+                      border: "1px solid var(--border-subtle)",
+                    }}
+                  >
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <button
+                        type="button"
+                        style={{
+                          background: "none",
+                          border: 0,
+                          padding: 0,
+                          color: "inherit",
+                          font: "inherit",
+                          cursor: "pointer",
+                          textAlign: "left",
+                          width: "100%",
+                        }}
+                        aria-label={`${fund.name} (${ticker}) の詳細を見る`}
+                        onClick={() => onOpenStockDetail(ticker)}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                          <span className="mono bold">{ticker}</span>
+                          <span className="badge badge-default tiny mono">{fund.market}</span>
+                          {fund.isDemoData && (
+                            <span
+                              className="badge badge-default mono tiny"
+                              style={{ fontSize: "0.62rem", padding: "1px 5px" }}
+                              title="実データ未取得のため推計デモ値を表示しています"
+                            >
+                              参考値
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ marginTop: 2, fontWeight: 500 }}>{fund.name}</div>
+                        <div className="tiny muted">{fund.theme}</div>
+                      </button>
+                    </div>
 
-                  <div style={{ textAlign: "right" }}>
-                    <div className="mono bold" style={{ fontSize: "1.1rem" }}>
-                      {formatStockPrice(fund.price, ticker, { market: fund.market })}
+                    <div style={{ textAlign: "right" }}>
+                      <div className="mono bold" style={{ fontSize: "1.1rem" }}>
+                        {formatStockPrice(fund.price, ticker, { market: fund.market })}
+                      </div>
+                      <div
+                        className="mono tiny bold"
+                        style={{ color: profitColor(watchTone) }}
+                      >
+                        {formatSignedPercent(fund.changePercent, 2)}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost tiny"
+                        onClick={() => handleRemoveFromWatchlist(ticker)}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        title="ウォッチリストから削除"
+                        aria-label={`${fund.name} をウォッチリストから削除`}
+                        style={{ padding: "2px", marginTop: 4 }}
+                      >
+                        <Trash2 size={12} className="muted" aria-hidden="true" />
+                      </button>
                     </div>
-                    <div
-                      className="mono tiny bold"
-                      style={{ color: profitColor(watchTone) }}
-                    >
-                      {formatSignedPercent(fund.changePercent, 2)}
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost tiny"
-                      onClick={() => handleRemoveFromWatchlist(ticker)}
-                      onKeyDown={(e) => e.stopPropagation()}
-                      title="ウォッチリストから削除"
-                      aria-label={`${fund.name} をウォッチリストから削除`}
-                      style={{ padding: "2px", marginTop: 4 }}
-                    >
-                      <Trash2 size={12} className="muted" aria-hidden="true" />
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

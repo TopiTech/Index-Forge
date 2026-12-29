@@ -266,7 +266,9 @@ export function IndexBuilderContent({
     onSavingChangeRef.current = onSavingChange;
   });
   const updateSaving = useCallback((next: boolean) => {
-    setSaving(next);
+    if (mountedRef.current) {
+      setSaving(next);
+    }
     onSavingChangeRef.current?.(next);
   }, []);
   // A closed/unmounted builder must not leave the shell thinking a save is
@@ -548,6 +550,7 @@ export function IndexBuilderContent({
   const totalWeight = basket.reduce((sum, b) => sum + b.weight, 0);
 
   const executeSave = async () => {
+    if (saving) return;
     if (!name.trim()) {
       setError("指数名を入力してください");
       return;
@@ -629,6 +632,7 @@ export function IndexBuilderContent({
   }, [postAuthSaveNonce]);
 
   const handleSubmit = async () => {
+    if (saving) return;
     if (!isAuthenticated) {
       pendingSaveAfterAuthRef.current = true;
       setIsAuthModalOpen(true);
@@ -639,9 +643,11 @@ export function IndexBuilderContent({
   };
 
   const handleCopySettings = async () => {
+    const committedBaseValue = resolveCommittedBaseValue();
+    if (committedBaseValue === null) return;
     const config = {
       name: name.trim() || "未命名独自指数",
-      baseValue,
+      baseValue: committedBaseValue,
       description: description.trim(),
       basket,
     };

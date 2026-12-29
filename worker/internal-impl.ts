@@ -1350,7 +1350,12 @@ export async function verifyAdminSecretCodeDetailed(
   inputCode: string,
   allowDevDefault: boolean = isTestRuntime(),
 ): Promise<AdminSecretCodeCheckResult> {
-  const trimmed = typeof inputCode === "string" ? inputCode.normalize("NFC").trim() : "";
+  // Reject oversized input before NFC normalization and PBKDF2/SHA-256 hashing
+  // to prevent CPU exhaustion, matching `authenticatePassword`.
+  if (typeof inputCode !== "string" || inputCode.length > MAX_AUTH_PASSWORD_LENGTH) {
+    return { valid: false };
+  }
+  const trimmed = inputCode.normalize("NFC").trim();
   if (!trimmed) return { valid: false };
 
   await ensurePasswordTable(env);
@@ -1612,7 +1617,7 @@ export async function reserveAdminLoginAttemptSlot(
     // and are treated as an admitted slot (same convention as checkRateLimit).
     return { allowed: changes === undefined || changes === 1 };
   } catch (err) {
-    console.error("Failed to reserve admin login evaluation slot:", err);
+    logError("Failed to reserve admin login evaluation slot:", err);
     return { allowed: false, unavailable: true };
   }
 }
@@ -1628,7 +1633,7 @@ export async function releaseAdminLoginAttemptSlot(env: Env, ip: string): Promis
   } catch (err) {
     // The slot expires with its window; failing to release it early only
     // removes one cheap retry from the budget.
-    console.warn("Failed to release admin login evaluation slot:", err);
+    logWarn("Failed to release admin login evaluation slot:", err);
   }
 }
 
@@ -1639,7 +1644,7 @@ export async function clearAdminLoginAttemptSlots(env: Env, ip: string): Promise
       .bind(ip, ADMIN_LOGIN_SLOT_ENDPOINT)
       .run();
   } catch (err) {
-    console.warn("Failed to clear admin login evaluation slots:", err);
+    logWarn("Failed to clear admin login evaluation slots:", err);
   }
 }
 
@@ -4074,7 +4079,7 @@ export async function fetchLiveStockFundamentals(
     const auth = Date.now() < deadline ? await getYahooCrumb(false, deadline) : null;
     const summaryTimeout = budgetedTimeoutMs(6000, deadline);
     const chartTimeout = budgetedTimeoutMs(5000, deadline);
-    const [summaryRes, chartRes] = await Promise.all([
+    const [summarySettled, chartSettled] = await Promise.allSettled([
       auth && summaryTimeout > 0
         ? fetch(
             `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(yahooSymbol)}?modules=assetProfile,financialData,defaultKeyStatistics,summaryDetail,earnings,price,incomeStatementHistory,balanceSheetHistory,cashflowStatementHistory,calendarEvents&crumb=${encodeURIComponent(auth.crumb)}`,
@@ -4101,6 +4106,8 @@ export async function fetchLiveStockFundamentals(
           )
         : Promise.resolve(null),
     ]);
+    const summaryRes = summarySettled.status === "fulfilled" ? summarySettled.value : null;
+    const chartRes = chartSettled.status === "fulfilled" ? chartSettled.value : null;
 
     let summaryData: YahooQuoteSummaryResponse | null = null;
     if (summaryRes) {
@@ -4151,7 +4158,11 @@ export async function fetchLiveStockFundamentals(
     let chartData: YahooChartResponse | null = null;
     if (chartRes) {
       if (chartRes.ok) {
-        chartData = (await chartRes.json()) as YahooChartResponse;
+        try {
+          chartData = (await chartRes.json()) as YahooChartResponse;
+        } catch {
+          chartData = null;
+        }
       } else {
         await releaseWorkerResponse(chartRes);
       }
@@ -7828,29 +7839,39 @@ export default {
           }
           const cleanIndexId = indexId.trim();
 
-          // 認証チェック
-          const auth = await authenticatePassword(
-            request,
-            env,
-            typeof password === "string" ? password : null,
-            "auth-api",
-            ctx,
-          );
-          const authFailure = passwordAuthFailureResponse(
-            auth,
-            request,
-            "この操作にはパスワード認証が必要です",
-          );
-          if (authFailure) return authFailure;
-
           // Administrator capabilities require the admin session, not just the
           // master password: a password-only admin must not be able to mutate a
-          // system index.
+          // system index. Evaluate admin session first so session-only admin
+          // requests succeed without also supplying `x-auth-password`.
           const adminAuth = await authenticateAdmin(request, env, ctx);
           if (adminAuth.rateLimited || adminAuth.unavailable) {
             return adminAuthFailureResponse(adminAuth, request);
           }
           const isAdmin = adminAuth.authenticated;
+
+          // 認証チェック（非管理者はパスワード認証必須）
+          const auth: AuthResult = isAdmin
+            ? {
+                authenticated: true,
+                role: "admin",
+                id: adminAuth.id ?? "admin-master",
+                name: adminAuth.name ?? "管理者",
+              }
+            : await authenticatePassword(
+                request,
+                env,
+                typeof password === "string" ? password : null,
+                "auth-api",
+                ctx,
+              );
+          if (!isAdmin) {
+            const authFailure = passwordAuthFailureResponse(
+              auth,
+              request,
+              "この操作にはパスワード認証が必要です",
+            );
+            if (authFailure) return authFailure;
+          }
 
           if (SYSTEM_INDICES.has(cleanIndexId) && !isAdmin) {
             return json({ error: "システム指数の銘柄変更には管理者権限が必要です" }, 403, request);
@@ -8148,19 +8169,21 @@ export default {
             );
           }
 
-          const auth = await authenticatePassword(request, env, null, "auth-api", ctx);
-          const authFailure = passwordAuthFailureResponse(
-            auth,
-            request,
-            "この操作にはパスワード認証が必要です",
-          );
-          if (authFailure) return authFailure;
-
           const adminAuth = await authenticateAdmin(request, env, ctx);
           if (adminAuth.rateLimited || adminAuth.unavailable) {
             return adminAuthFailureResponse(adminAuth, request);
           }
           const isAdmin = adminAuth.authenticated;
+
+          if (!isAdmin) {
+            const auth = await authenticatePassword(request, env, null, "auth-api", ctx);
+            const authFailure = passwordAuthFailureResponse(
+              auth,
+              request,
+              "この操作にはパスワード認証が必要です",
+            );
+            if (authFailure) return authFailure;
+          }
 
           if (SYSTEM_INDICES.has(indexId) && !isAdmin) {
             return json({ error: "システム指数の銘柄削除には管理者権限が必要です" }, 403, request);
@@ -8737,8 +8760,9 @@ export default {
             if (memCachedEntry) {
               const memCached = memCachedEntry.data;
               const remainingTtl = memCachedEntry.remainingSeconds;
-              const edgeTtl = Math.min(180, remainingTtl);
-              const browserTtl = Math.min(60, remainingTtl);
+              const isDemo = memCached.isDemoData === true;
+              const edgeTtl = Math.min(isDemo ? 15 : 180, remainingTtl);
+              const browserTtl = Math.min(isDemo ? 10 : 60, remainingTtl);
               const cacheControl = `public, max-age=${browserTtl}, s-maxage=${edgeTtl}, stale-while-revalidate=600, stale-if-error=86400`;
               const etag = await generateETag(JSON.stringify(memCached));
               if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
@@ -8755,8 +8779,11 @@ export default {
           }
 
           const stockData = await fetchLiveStockFundamentals(norm, env);
-          setMemoryCache(memKey, stockData, 300);
-          const cacheControl = `public, max-age=60, s-maxage=180, stale-while-revalidate=600, stale-if-error=86400`;
+          const isDemoStock = stockData.isDemoData === true;
+          setMemoryCache(memKey, stockData, isDemoStock ? 15 : 300);
+          const cacheControl = isDemoStock
+            ? `public, max-age=10, s-maxage=15, stale-while-revalidate=600, stale-if-error=86400`
+            : `public, max-age=60, s-maxage=180, stale-while-revalidate=600, stale-if-error=86400`;
           const etag = await generateETag(JSON.stringify(stockData));
           if (!forceRefresh && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
             return notModified(request, {
@@ -8804,8 +8831,10 @@ export default {
             if (memCachedEntry) {
               const memCached = memCachedEntry.data;
               const remainingTtl = memCachedEntry.remainingSeconds;
-              const edgeTtl = Math.min(120, remainingTtl);
-              const browserTtl = Math.min(60, remainingTtl);
+              const isAllDemo =
+                memCached.length === 0 || memCached.every((row) => row.isDemoData === true);
+              const edgeTtl = Math.min(isAllDemo ? 15 : 120, remainingTtl);
+              const browserTtl = Math.min(isAllDemo ? 10 : 60, remainingTtl);
               const cacheControl = `public, max-age=${browserTtl}, s-maxage=${edgeTtl}, stale-while-revalidate=600, stale-if-error=86400`;
               const etag = await generateETag(JSON.stringify(memCached));
               if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
@@ -8823,9 +8852,13 @@ export default {
 
           const universeData = await fetchLiveScreenerUniverse(lastKnownScreenerUniverse);
           lastKnownScreenerUniverse = universeData;
-          setMemoryCache(memKey, universeData, 180);
+          const isAllDemoUniverse =
+            universeData.length === 0 || universeData.every((row) => row.isDemoData === true);
+          setMemoryCache(memKey, universeData, isAllDemoUniverse ? 15 : 180);
 
-          const cacheControl = `public, max-age=60, s-maxage=120, stale-while-revalidate=600, stale-if-error=86400`;
+          const cacheControl = isAllDemoUniverse
+            ? `public, max-age=10, s-maxage=15, stale-while-revalidate=600, stale-if-error=86400`
+            : `public, max-age=60, s-maxage=120, stale-while-revalidate=600, stale-if-error=86400`;
           const etag = await generateETag(JSON.stringify(universeData));
           if (!forceRefresh && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
             return notModified(request, {
@@ -8873,8 +8906,9 @@ export default {
             if (memCachedEntry) {
               const memCached = memCachedEntry.data;
               const remainingTtl = memCachedEntry.remainingSeconds;
-              const edgeTtl = Math.min(300, remainingTtl);
-              const browserTtl = Math.min(120, remainingTtl);
+              const isAllFallback = memCached.every((e) => e.source === "fallback");
+              const edgeTtl = Math.min(isAllFallback ? 30 : 300, remainingTtl);
+              const browserTtl = Math.min(isAllFallback ? 15 : 120, remainingTtl);
               const cacheControl = `public, max-age=${browserTtl}, s-maxage=${edgeTtl}, stale-while-revalidate=3600, stale-if-error=86400`;
               const etag = await generateETag(JSON.stringify(memCached));
               if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
@@ -8901,10 +8935,12 @@ export default {
           }
 
           const isAllFallback = events.every((e) => e.source === "fallback");
-          const memTtl = isAllFallback ? 60 : 600;
+          const memTtl = isAllFallback ? 30 : 600;
           setMemoryCache(memKey, events, memTtl);
 
-          const cacheControl = `public, max-age=120, s-maxage=300, stale-while-revalidate=3600, stale-if-error=86400`;
+          const cacheControl = isAllFallback
+            ? `public, max-age=15, s-maxage=30, stale-while-revalidate=3600, stale-if-error=86400`
+            : `public, max-age=120, s-maxage=300, stale-while-revalidate=3600, stale-if-error=86400`;
           const etag = await generateETag(JSON.stringify(events));
           if (!forceRefresh && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
             return notModified(request, {
@@ -9268,7 +9304,7 @@ export default {
           // boundary on the API as well: otherwise callers can create new
           // indices directly and bypass per-user stock/index quotas. Existing
           // owner-token protected indices remain editable for compatibility.
-          if (!isExisting) {
+          if (!isExisting && !isAdmin) {
             const authFailure = passwordAuthFailureResponse(
               auth,
               request,
@@ -9813,14 +9849,20 @@ export default {
           const uniqueTickers = Array.from(new Set(tickers));
           const force = body.force === true;
           if (force) {
-            const bodyPassword = typeof body.password === "string" ? body.password : null;
-            const auth = await authenticatePassword(request, env, bodyPassword, "auth-api", ctx);
-            const authFailure = passwordAuthFailureResponse(
-              auth,
-              request,
-              "強制同期にはパスワード認証が必要です",
-            );
-            if (authFailure) return authFailure;
+            const adminAuth = await authenticateAdmin(request, env, ctx);
+            if (adminAuth.rateLimited || adminAuth.unavailable) {
+              return adminAuthFailureResponse(adminAuth, request);
+            }
+            if (!adminAuth.authenticated) {
+              const bodyPassword = typeof body.password === "string" ? body.password : null;
+              const auth = await authenticatePassword(request, env, bodyPassword, "auth-api", ctx);
+              const authFailure = passwordAuthFailureResponse(
+                auth,
+                request,
+                "強制同期にはパスワード認証が必要です",
+              );
+              if (authFailure) return authFailure;
+            }
           }
           await ensurePasswordTable(env);
 

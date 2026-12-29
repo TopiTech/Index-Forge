@@ -27,6 +27,13 @@ export function ConfirmModal({
 }: ConfirmModalProps) {
   const confirmBtnRef = useRef<HTMLButtonElement>(null);
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
   const [busy, setBusy] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const descriptionId = `confirm-description-${useId().replace(/:/g, "")}`;
@@ -48,11 +55,15 @@ export function ConfirmModal({
     } catch (err) {
       // Never let a rejected confirmation become an unhandled rejection with
       // the dialog silently stuck: keep the dialog open and say why.
-      setConfirmError(
-        err instanceof Error ? err.message : "処理に失敗しました。もう一度お試しください。",
-      );
+      if (isMountedRef.current) {
+        setConfirmError(
+          err instanceof Error ? err.message : "処理に失敗しました。もう一度お試しください。",
+        );
+      }
     } finally {
-      setBusy(false);
+      if (isMountedRef.current) {
+        setBusy(false);
+      }
     }
   };
 

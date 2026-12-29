@@ -281,29 +281,38 @@ export function useModalFocus<T extends HTMLElement>(
 
       // A dialog that never took focus (hover preview) must not hand focus
       // back either: nothing was taken, so nothing may move.
-      if (!focusOnOpen) return;
+      if (!focusOnOpen) {
+        if (activeBackgroundLocks === 0) {
+          lastConnectedRestoreTarget = null;
+        }
+        return;
+      }
 
-      const activeElement = document.activeElement as HTMLElement | null;
-      const focusWasLost =
-        !activeElement || activeElement === document.body || !activeElement.isConnected;
-      if (!focusWasLost) return;
+      try {
+        const activeElement = document.activeElement as HTMLElement | null;
+        const focusWasLost =
+          !activeElement || activeElement === document.body || !activeElement.isConnected;
+        if (!focusWasLost) return;
 
-      // Prefer the element this dialog was opened from; when a chained dialog
-      // replaced it in the same commit that element is already detached, so
-      // fall back to the last target known to be connected. A still-connected
-      // opener inside another open dialog is valid too (nested dialog).
-      const isConnectedTarget = (element: HTMLElement | null): element is HTMLElement =>
-        !!element && element.isConnected && element !== document.body;
-      const preferred = isConnectedTarget(previousActiveElement) ? previousActiveElement : null;
-      const fallback = isRestorableElement(lastConnectedRestoreTarget)
-        ? lastConnectedRestoreTarget
-        : null;
-      const target = preferred ?? fallback;
-      if (target) target.focus();
-
-      // The chain has ended: the next dialog captures a fresh target.
-      if (activeScrollLocks === 0) {
-        lastConnectedRestoreTarget = null;
+        // Prefer the element this dialog was opened from; when a chained dialog
+        // replaced it in the same commit that element is already detached, so
+        // fall back to the last target known to be connected. A still-connected
+        // opener inside another open dialog is valid too (nested dialog).
+        const isConnectedTarget = (element: HTMLElement | null): element is HTMLElement =>
+          !!element && element.isConnected && element !== document.body;
+        const preferred = isConnectedTarget(previousActiveElement) ? previousActiveElement : null;
+        const fallback = isRestorableElement(lastConnectedRestoreTarget)
+          ? lastConnectedRestoreTarget
+          : null;
+        const target = preferred ?? fallback;
+        if (target) target.focus();
+      } finally {
+        // The modal chain has ended: always release the module-level DOM
+        // reference regardless of whether focus restoration ran, so detached
+        // nodes from navigated-away pages cannot leak.
+        if (activeBackgroundLocks === 0) {
+          lastConnectedRestoreTarget = null;
+        }
       }
     };
   }, [dialogRef, focusOnOpen, initialFocusRef, isOpen, lockScroll]);

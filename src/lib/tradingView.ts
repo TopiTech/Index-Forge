@@ -5,6 +5,8 @@
  * for market indices, FX, commodities, crypto, and Tokyo / US equities.
  */
 
+import { normalizeTicker } from "./yahooSymbol";
+
 export interface TradingViewResolution {
   symbol: string | null;
   isSupported: boolean;
@@ -57,6 +59,22 @@ const SPECIAL_WEB_SLUGS: Record<string, string> = {
   "^TNX": "TVC-US10Y",
 };
 
+const ALLOWED_EXCHANGE_PREFIXES = new Set([
+  "NASDAQ",
+  "NYSE",
+  "AMEX",
+  "CBOE",
+  "TSE",
+  "FOREXCOM",
+  "FX",
+  "INDEX",
+  "TVC",
+  "COINBASE",
+  "BITSTAMP",
+]);
+
+const VALID_EXCHANGE_SYMBOL_RE = /^[A-Z0-9._-]+$/;
+
 /**
  * Map local/Yahoo style tickers to valid TradingView symbol codes for widget embeds.
  * Returns null if the symbol is known to be unsupported in TradingView embeds,
@@ -66,8 +84,8 @@ export function resolveTradingViewSymbol(
   ticker: string,
   isUS = false,
 ): TradingViewResolution {
-  if (!ticker || !ticker.trim()) return { symbol: null, isSupported: false };
-  const clean = ticker.trim().toUpperCase();
+  const clean = normalizeTicker(ticker);
+  if (!clean) return { symbol: null, isSupported: false };
 
   // Own-property lookup only: an unguarded index on this object also walks
   // Object.prototype, so a key matching a member name would return a function
@@ -76,21 +94,15 @@ export function resolveTradingViewSymbol(
     return { symbol: SPECIAL_EMBED_MAP[clean], isSupported: true };
   }
 
-  // Already prefixed with exchange
-  if (
-    clean.startsWith("NASDAQ:") ||
-    clean.startsWith("NYSE:") ||
-    clean.startsWith("AMEX:") ||
-    clean.startsWith("CBOE:") ||
-    clean.startsWith("TSE:") ||
-    clean.startsWith("FOREXCOM:") ||
-    clean.startsWith("FX:") ||
-    clean.startsWith("INDEX:") ||
-    clean.startsWith("TVC:") ||
-    clean.startsWith("COINBASE:") ||
-    clean.startsWith("BITSTAMP:")
-  ) {
-    return { symbol: clean, isSupported: true };
+  // Already prefixed with exchange (must carry a non-empty valid symbol part)
+  const colonIdx = clean.indexOf(":");
+  if (colonIdx > 0) {
+    const exchange = clean.slice(0, colonIdx);
+    const symbolPart = clean.slice(colonIdx + 1);
+    if (ALLOWED_EXCHANGE_PREFIXES.has(exchange) && VALID_EXCHANGE_SYMBOL_RE.test(symbolPart)) {
+      return { symbol: clean, isSupported: true };
+    }
+    return { symbol: null, isSupported: false };
   }
 
   // Unsupported carets or FX suffixes not in SPECIAL_EMBED_MAP
@@ -101,11 +113,12 @@ export function resolveTradingViewSymbol(
   // Tokyo Stock Exchange (digits, 130A style)
   if (/^\d/.test(clean)) {
     const code = clean.replace(/\.T$/i, "").replace(/[^0-9A-Za-z]/g, "");
+    if (!code) return { symbol: null, isSupported: false };
     return { symbol: `TSE:${code}`, isSupported: true };
   }
 
-  // Standard US equities (e.g. AAPL, NVDA, MSFT)
-  if (/^[A-Z]{1,6}$/.test(clean)) {
+  // Standard US equities and share classes (e.g. AAPL, NVDA, BRK.B, BRK-B)
+  if (/^[A-Z]{1,6}(?:[.-][A-Z0-9]{1,2})?$/.test(clean)) {
     return { symbol: clean, isSupported: true };
   }
 
@@ -120,11 +133,10 @@ export function resolveTradingViewSymbol(
  * and Tokyo (TSE-XXXX) and US equities without 404 broken links.
  */
 export function getTradingViewWebUrl(ticker: string, market?: string): string {
-  if (!ticker || !ticker.trim()) {
+  const clean = normalizeTicker(ticker);
+  if (!clean) {
     return "https://jp.tradingview.com/";
   }
-
-  const clean = ticker.trim().toUpperCase();
 
   // 1. Check special web slug mappings
   if (Object.hasOwn(SPECIAL_WEB_SLUGS, clean)) {
@@ -133,18 +145,25 @@ export function getTradingViewWebUrl(ticker: string, market?: string): string {
 
   // 2. Colon-prefixed symbols (e.g. "TSE:7203", "INDEX:NKY", "FOREXCOM:SPXUSD") -> convert ":" to "-"
   if (clean.includes(":")) {
-    const slug = clean.replace(":", "-");
+    const colonIdx = clean.indexOf(":");
+    const exchange = clean.slice(0, colonIdx);
+    const symbolPart = clean.slice(colonIdx + 1);
+    if (!exchange || !symbolPart) {
+      return "https://jp.tradingview.com/";
+    }
+    const slug = `${exchange}-${symbolPart}`;
     return `https://jp.tradingview.com/symbols/${encodeURIComponent(slug)}/`;
   }
 
   // 3. Tokyo Stock Exchange equities (digits like "7203", "7203.T", "130A")
   if (/^\d/.test(clean) || market === "PRIME" || market === "STANDARD" || market === "GROWTH") {
     const code = clean.replace(/\.T$/i, "").replace(/[^0-9A-Za-z]/g, "");
+    if (!code) return "https://jp.tradingview.com/";
     return `https://jp.tradingview.com/symbols/TSE-${code}/`;
   }
 
-  // 4. US equities
-  if (market === "US" || /^[A-Z]{1,6}$/.test(clean)) {
+  // 4. US equities (including class shares such as BRK.B)
+  if (market === "US" || /^[A-Z]{1,6}(?:[.-][A-Z0-9]{1,2})?$/.test(clean)) {
     return `https://jp.tradingview.com/symbols/${encodeURIComponent(clean)}/`;
   }
 

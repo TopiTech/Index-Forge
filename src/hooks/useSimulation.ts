@@ -526,6 +526,11 @@ export function useSimulation(
         // Even on fetch error, generate client-side simulation so guest users always see results
         const fallbackUniverse = generateFallbackStockUniverse(requestBasket);
         const fallbackSeries = calculateCustomIndex(requestBasket, fallbackUniverse, baseValue);
+        lastFetchedComputationRef.current = {
+          universe: fallbackUniverse,
+          basketSignature: serializeBasketSignature(basket),
+          baseValue,
+        };
         setStockUniverse(fallbackUniverse);
         setCustomSeries(fallbackSeries);
         knownTickersRef.current = currentTickersKey;

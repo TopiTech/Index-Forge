@@ -40,7 +40,12 @@ export class WebGLUnavailableError extends Error {
  */
 export function getWebGL2Context(canvas: HTMLCanvasElement): WebGL2RenderingContext | null {
   try {
-    return canvas.getContext("webgl2", WEBGL_CONTEXT_ATTRIBUTES);
+    const ctx = canvas.getContext("webgl2", WEBGL_CONTEXT_ATTRIBUTES);
+    if (!ctx) return null;
+    if (typeof ctx.isContextLost === "function" && ctx.isContextLost()) {
+      return null;
+    }
+    return ctx;
   } catch {
     return null;
   }

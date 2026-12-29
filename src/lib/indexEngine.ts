@@ -15,8 +15,17 @@ export function normalizeWeights(items: BasketItem[]): BasketItem[] {
         ? item.weight
         : 0,
   }));
-  const total = safeItems.reduce((sum, item) => sum + item.weight, 0);
-  if (total <= 0) return safeItems;
+  const rawTotal = safeItems.reduce((sum, item) => sum + item.weight, 0);
+  if (rawTotal <= 0) return safeItems;
+  // Guard against Infinity overflow when summing large finite weights (same
+  // max-weight scaling pattern as `redistributeWeightsExact`).
+  const scale = Number.isFinite(rawTotal)
+    ? 1
+    : safeItems.reduce((max, item) => (item.weight > max ? item.weight : max), 0);
+  if (!Number.isFinite(scale) || scale <= 0) return safeItems;
+  const total =
+    scale === 1 ? rawTotal : safeItems.reduce((sum, item) => sum + item.weight / scale, 0);
+  if (!Number.isFinite(total) || total <= 0) return safeItems;
   // No intermediate rounding: the caller rounds once at its own boundary
   // (index values to cents, UI weights to its display precision). Rounding
   // here to 4dp and again at the boundary was a textbook double rounding:
@@ -24,7 +33,7 @@ export function normalizeWeights(items: BasketItem[]): BasketItem[] {
   // value. Full precision flows through; only the final output is rounded.
   return safeItems.map((item) => ({
     ...item,
-    weight: (item.weight / total) * 100,
+    weight: ((item.weight / scale) / total) * 100,
   }));
 }
 
@@ -251,17 +260,25 @@ export function sanitizeBasketForRequest(
   if (withWeight.length === 0 && repaired.length > 0) {
     // Every weight is unusable: fall back to an exact equal split so the
     // index stays computable instead of being rejected or silently empty.
+    const equalized = equalizeWeightsExact(
+      repaired.map((item) => ({
+        ticker: item.ticker,
+        name: item.name,
+        theme: item.theme,
+        weight: 100,
+      })),
+    );
     return {
-      basket: equalizeWeightsExact(
-        repaired.map((item) => ({
-          ticker: item.ticker,
-          name: item.name,
-          theme: item.theme,
-          weight: 100,
-        })),
-      ),
+      basket: equalized,
       dropped,
-      repaired: [],
+      repaired:
+        options.repairMissingWeights === true
+          ? equalized.map((item, i) => ({
+              ticker: item.ticker,
+              from: repaired[i].originalWeight,
+              to: item.weight,
+            }))
+          : [],
     };
   }
 
@@ -295,6 +312,13 @@ export function sanitizeBasketForRequest(
     const totalWeight = basket.reduce((sum, item) => sum + item.weight, 0);
     if (Math.abs(totalWeight - 100) > 1e-4) {
       basket = redistributeWeightsExact(basket, 2);
+      const finalWeightByTicker = new Map(basket.map((item) => [item.ticker, item.weight]));
+      for (const repair of weightRepairs) {
+        const finalWeight = finalWeightByTicker.get(repair.ticker);
+        if (typeof finalWeight === "number") {
+          repair.to = finalWeight;
+        }
+      }
     }
   }
 

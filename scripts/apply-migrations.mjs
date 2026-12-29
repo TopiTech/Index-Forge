@@ -12,8 +12,9 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildMigrationSteps,
@@ -177,6 +178,19 @@ export function getWranglerRunner() {
 
 function execWrangler(targetFlag, configPath, dbName, sql) {
   const runner = getWranglerRunner();
+  let tempDir = null;
+  let sqlArgs = ["--command", sql];
+
+  if (runner.options.shell) {
+    // On Windows cmd.exe fallback (`npx.cmd`), passing raw SQL via `--command`
+    // lets cmd.exe split spaces and expand `%...%` (e.g. `strftime('%s','now')`).
+    // Write the statement to a temporary file and pass `--file` instead.
+    tempDir = mkdtempSync(join(tmpdir(), "indexforge-migrate-"));
+    const sqlFilePath = join(tempDir, "step.sql");
+    writeFileSync(sqlFilePath, sql, "utf8");
+    sqlArgs = ["--file", sqlFilePath];
+  }
+
   const args = [
     ...runner.baseArgs,
     "d1",
@@ -185,8 +199,7 @@ function execWrangler(targetFlag, configPath, dbName, sql) {
     targetFlag,
     "--config",
     configPath,
-    "--command",
-    sql,
+    ...sqlArgs,
     "--json",
   ];
 
@@ -200,6 +213,14 @@ function execWrangler(targetFlag, configPath, dbName, sql) {
         ? `timed out after ${MIGRATION_COMMAND_TIMEOUT_MS}ms`
         : stderr || stdout || err.message;
     throw new Error(`Wrangler execution failed for [${sql}]: ${detail}`);
+  } finally {
+    if (tempDir) {
+      try {
+        rmSync(tempDir, { recursive: true, force: true });
+      } catch {
+        // Ignore cleanup failure on best-effort temporary SQL file.
+      }
+    }
   }
 }
 

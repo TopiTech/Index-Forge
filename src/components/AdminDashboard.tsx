@@ -35,6 +35,7 @@ import {
   sanitizeUserPasswordList,
   readApiErrorMessage,
   clearAdminSession,
+  ADMIN_SESSION_EXPIRED_MESSAGE,
 } from "../lib/auth";
 import { toFiniteNumberOr } from "../lib/downloadFileName";
 import { SYSTEM_INDICES, type CustomIndex } from "../data/indices";
@@ -99,8 +100,7 @@ export function formatAdminCreatedDate(createdAt: unknown): string {
  * secret-code change. The console must say so instead of showing a generic
  * failure, and the dead token must not be presented again.
  */
-export const ADMIN_SESSION_EXPIRED_MESSAGE =
-  "管理者セッションの有効期限が切れました。再度ログインしてください。";
+export { ADMIN_SESSION_EXPIRED_MESSAGE };
 
 /**
  * Turn a failed privileged response into a message.
@@ -289,6 +289,8 @@ export function AdminDashboard({
   const [editingPasswordItem, setEditingPasswordItem] = useState<UserPasswordItem | null>(null);
   const [passwordToDelete, setPasswordToDelete] = useState<{ id: string; name: string } | null>(null);
   const [deletingPassword, setDeletingPassword] = useState(false);
+  const [togglingPasswordIds, setTogglingPasswordIds] = useState<Set<string>>(() => new Set());
+  const togglingPasswordIdsRef = useRef<Set<string>>(new Set());
 
   // New password form
   const [newUserName, setNewUserName] = useState("");
@@ -664,6 +666,7 @@ export function AdminDashboard({
   // Admin login submit with Turnstile, secret code, and lockout handling
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loggingIn) return;
     if (isLocked) {
       setLoginError("試行回数上限に達したためロックされています。解除までお待ちください。");
       return;
@@ -722,6 +725,7 @@ export function AdminDashboard({
   // Change admin secret code submit
   const handleChangeSecretCode = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (updatingSecretCode) return;
     setSecretCodeError(null);
     setSecretCodeSuccess(null);
 
@@ -947,6 +951,11 @@ export function AdminDashboard({
       toastError("対象アカウントのIDを特定できません。一覧を再読み込みしてください。");
       return;
     }
+    if (togglingPasswordIdsRef.current.has(item.id)) {
+      return;
+    }
+    togglingPasswordIdsRef.current.add(item.id);
+    setTogglingPasswordIds(new Set(togglingPasswordIdsRef.current));
     try {
       const nextActive = item.is_active !== 1;
       const res = await fetchWithNetworkMark("/api/admin/passwords", {
@@ -975,6 +984,11 @@ export function AdminDashboard({
       console.error("状態更新エラー:", err);
       if (isMountedRef.current) {
         toastError("状態更新に失敗しました: " + (err instanceof Error ? err.message : ""));
+      }
+    } finally {
+      togglingPasswordIdsRef.current.delete(item.id);
+      if (isMountedRef.current) {
+        setTogglingPasswordIds(new Set(togglingPasswordIdsRef.current));
       }
     }
   };
@@ -1010,6 +1024,7 @@ export function AdminDashboard({
 
   // Save index full edit
   const handleSaveIndexFullEdit = async () => {
+    if (savingIndex) return;
     if (!editName.trim()) {
       setIndexEditMessage({ type: "error", text: "指数名は必須です" });
       return;
@@ -1110,6 +1125,7 @@ export function AdminDashboard({
   // Create new custom index modal submit
   const handleCreateNewIndexSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (creatingIndex) return;
     if (!newIndexName.trim()) {
       toastError("指数名を入力してください");
       return;
@@ -1175,6 +1191,7 @@ export function AdminDashboard({
   // Change Master Admin Password
   const handleUpdateAdminPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (updatingAdminPwd) return;
     // The Worker trims password input before hashing and authenticating. Keep
     // the session value in exactly the same canonical form, otherwise a
     // password with accidental edge whitespace appears to succeed but every
@@ -1216,17 +1233,31 @@ export function AdminDashboard({
         throw new Error(reportAdminFailure(data, res.status, "管理者パスワードの更新に失敗しました"));
       }
       if (!isMountedRef.current) return;
-      setAdminPwdMessage({ type: "success", text: "管理者パスワードを正常に変更しました" });
       const updatedPassword = normalizedPassword;
+      const renewedToken = sanitizeAdminToken(data.adminToken);
+      if (!renewedToken) {
+        // The worker revokes all prior sessions when rotating the master
+        // password. Keeping the old token would leave the UI reporting success
+        // while every subsequent admin request fails with 403.
+        setAdminPwdMessage({
+          type: "error",
+          text: "管理者パスワードは変更されましたが、新しい管理者セッションを取得できませんでした。新しいパスワードで再ログインしてください。",
+        });
+        setNewAdminPassword("");
+        setConfirmAdminPassword("");
+        setCurrentAdminPassword("");
+        logout();
+        return;
+      }
+      setAdminPwdMessage({ type: "success", text: "管理者パスワードを正常に変更しました" });
       setNewAdminPassword("");
       setConfirmAdminPassword("");
       setCurrentAdminPassword("");
       if (session) {
-        const renewedToken = sanitizeAdminToken(data.adminToken);
         storeAuth({
           ...session,
           password: updatedPassword,
-          ...(renewedToken ? { adminToken: renewedToken } : {}),
+          adminToken: renewedToken,
         });
       }
     } catch (err) {
@@ -2136,6 +2167,7 @@ export function AdminDashboard({
                           <button
                             type="button"
                             onClick={() => handleToggleActive(item)}
+                            disabled={togglingPasswordIds.has(item.id)}
                             className="btn btn-sm"
                             style={{
                               padding: "2px 6px",
@@ -2145,7 +2177,11 @@ export function AdminDashboard({
                               border: `1px solid ${item.is_active === 1 ? "rgba(0,255,157,0.3)" : "rgba(255,51,102,0.3)"}`,
                             }}
                           >
-                            {item.is_active === 1 ? "有効" : "停止"}
+                            {togglingPasswordIds.has(item.id)
+                              ? "更新中..."
+                              : item.is_active === 1
+                                ? "有効"
+                                : "停止"}
                           </button>
                         </td>
                          <td style={{ textAlign: "center" }}>
@@ -2232,6 +2268,7 @@ export function AdminDashboard({
                   id="admin-select-edit-index"
                   aria-label="編集対象指数を選択"
                   value={selectedEditIndexId}
+                  disabled={indices.length === 0}
                   onChange={(e) => {
                     pendingSelectedIndexIdRef.current = null;
                     setSelectedEditIndexId(e.target.value);
@@ -2245,14 +2282,35 @@ export function AdminDashboard({
                     fontSize: 13,
                   }}
                 >
-                  {indices.map((idx) => (
-                    <option key={idx.id} value={idx.id}>
-                      {idx.name} ({idx.basket.length}銘柄)
-                    </option>
-                  ))}
+                  {indices.length === 0 ? (
+                    <option value="">登録済み指数なし</option>
+                  ) : (
+                    indices.map((idx) => (
+                      <option key={idx.id} value={idx.id}>
+                        {idx.name} ({idx.basket.length}銘柄)
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
             </div>
+
+            {indices.length === 0 && (
+              <div
+                role="status"
+                style={{
+                  padding: "14px 16px",
+                  borderRadius: 8,
+                  marginBottom: 16,
+                  background: "var(--surface-control)",
+                  border: "1px solid var(--border-subtle)",
+                  color: "var(--text-secondary)",
+                  fontSize: 13,
+                }}
+              >
+                編集可能な指数がありません。「新規指数作成」からカスタム指数を作成してください。
+              </div>
+            )}
 
             {indexEditMessage && (
               <div
@@ -2536,7 +2594,7 @@ export function AdminDashboard({
             {/* Action Bar */}
             <div className="row space-between flex-wrap admin-index-edit-actions" style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 16, gap: 12 }}>
               <div>
-                {!SYSTEM_INDICES.has(selectedEditIndexId) && (
+                {Boolean(selectedEditIndexId) && !SYSTEM_INDICES.has(selectedEditIndexId) && (
                   <button
                     type="button"
                     onClick={() => {
@@ -3191,7 +3249,13 @@ export function AdminDashboard({
       <ModalBase
         isOpen={isCreateIndexModalOpen}
         onClose={() => {
-          if (!creatingIndex) setIsCreateIndexModalOpen(false);
+          if (!creatingIndex) {
+            setIsCreateIndexModalOpen(false);
+            setNewIndexName("");
+            setNewIndexDesc("");
+            setNewIndexBaseValue(1000);
+            setNewIndexBaseValueDraft("1000");
+          }
         }}
         ariaLabel="新規カスタム指数の作成"
         title={
@@ -3214,6 +3278,7 @@ export function AdminDashboard({
               onChange={(e) => setNewIndexName(e.target.value)}
               placeholder="例: 次世代モビリティ & AI指数"
               maxLength={100}
+              disabled={creatingIndex}
               required
               autoFocus
               style={{
@@ -3239,6 +3304,7 @@ export function AdminDashboard({
               onChange={(e) => setNewIndexDesc(e.target.value)}
               placeholder="例: 国内主要モビリティおよびテックリーダー企業で構成されるカスタムテーマ指数"
               maxLength={500}
+              disabled={creatingIndex}
               rows={3}
               style={{
                 width: "100%",
@@ -3262,6 +3328,7 @@ export function AdminDashboard({
               id="create-index-base-val"
               type="number"
               value={newIndexBaseValueDraft}
+              disabled={creatingIndex}
               onFocus={() => setIsNewIndexBaseValueFocused(true)}
               onChange={(e) => {
                 const next = e.target.value;
@@ -3317,7 +3384,13 @@ export function AdminDashboard({
             <button
               type="button"
               className="btn btn-sm btn-ghost"
-              onClick={() => setIsCreateIndexModalOpen(false)}
+              onClick={() => {
+                setIsCreateIndexModalOpen(false);
+                setNewIndexName("");
+                setNewIndexDesc("");
+                setNewIndexBaseValue(1000);
+                setNewIndexBaseValueDraft("1000");
+              }}
               disabled={creatingIndex}
             >
               キャンセル

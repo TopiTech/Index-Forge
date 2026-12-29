@@ -54,6 +54,7 @@ export function parseCsv(text: string): string[][] {
   let currentField = "";
   let insideQuotes = false;
   let fieldWasQuoted = false;
+  let afterClosingQuote = false;
 
   for (let i = 0; i < stripped.length; i++) {
     const char = stripped[i];
@@ -65,12 +66,39 @@ export function parseCsv(text: string): string[][] {
           i++; // skip escaped quote
         } else {
           insideQuotes = false;
+          afterClosingQuote = true;
         }
       } else {
         currentField += char;
       }
+    } else if (afterClosingQuote) {
+      if (char === ",") {
+        currentRow.push(cleanParsedCell(currentField, fieldWasQuoted));
+        currentField = "";
+        fieldWasQuoted = false;
+        afterClosingQuote = false;
+      } else if (char === "\r") {
+        if (i + 1 < stripped.length && stripped[i + 1] === "\n") {
+          i++;
+        }
+        currentRow.push(cleanParsedCell(currentField, fieldWasQuoted));
+        currentField = "";
+        fieldWasQuoted = false;
+        afterClosingQuote = false;
+        rows.push(currentRow);
+        currentRow = [];
+      } else if (char === "\n") {
+        currentRow.push(cleanParsedCell(currentField, fieldWasQuoted));
+        currentField = "";
+        fieldWasQuoted = false;
+        afterClosingQuote = false;
+        rows.push(currentRow);
+        currentRow = [];
+      } else {
+        throw new Error("CSVの引用符の後に不正な文字があります");
+      }
     } else {
-      if (char === '"') {
+      if (char === '"' && currentField.length === 0 && !fieldWasQuoted) {
         insideQuotes = true;
         fieldWasQuoted = true;
       } else if (char === ",") {

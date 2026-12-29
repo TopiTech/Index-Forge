@@ -96,6 +96,7 @@ export function AddStockModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     if (isLimitReached) {
       setError(`この権限/プランの上限（最大${maxStocks}銘柄）に達しているため、追加できません`);
       return;
@@ -262,7 +263,7 @@ export function AddStockModal({
                 key={p.ticker}
                 type="button"
                 onClick={() => handleSelectPreset(p)}
-                disabled={isLimitReached}
+                disabled={loading || isLimitReached}
                 style={{
                   padding: "4px 8px",
                   background: ticker === p.ticker ? "var(--surface-selection)" : "var(--surface-inset)",
@@ -302,7 +303,7 @@ export function AddStockModal({
                 value={ticker}
                 onChange={(e) => setTicker(normalizeTicker(e.target.value))}
                 placeholder="例: 7203, AAPL"
-                disabled={isLimitReached}
+                disabled={loading || isLimitReached}
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? "add-stock-modal-error" : undefined}
                 style={{
@@ -327,7 +328,7 @@ export function AddStockModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="例: トヨタ自動車"
-                disabled={isLimitReached}
+                disabled={loading || isLimitReached}
                 style={{
                   width: "100%",
                   padding: "8px 10px",
@@ -353,6 +354,7 @@ export function AddStockModal({
                   key={s.ticker}
                   type="button"
                   onClick={() => handleSelectPreset(s)}
+                  disabled={loading || isLimitReached}
                   className="tag tag-muted"
                   style={{
                     cursor: "pointer",
@@ -386,7 +388,7 @@ export function AddStockModal({
                 value={theme}
                 onChange={(e) => setTheme(e.target.value)}
                 placeholder="例: EV・モビリティ"
-                disabled={isLimitReached}
+                disabled={loading || isLimitReached}
                 style={{
                   width: "100%",
                   padding: "8px 10px",
@@ -424,7 +426,7 @@ export function AddStockModal({
                     setIsWeightFocused(false);
                     commitWeight();
                   }}
-                  disabled={isLimitReached}
+                  disabled={loading || isLimitReached}
                   style={{
                     width: "100%",
                     padding: "8px 24px 8px 10px",

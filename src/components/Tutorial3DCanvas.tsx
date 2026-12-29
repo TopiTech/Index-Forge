@@ -112,7 +112,9 @@ export const Tutorial3DCanvas = forwardRef<Tutorial3DCanvasHandle, Tutorial3DCan
         setIsContextLost(false);
         try {
           if (sceneRef.current) {
-            sceneRef.current.destroy();
+            // Pass false so we release old Three.js resources without forcing
+            // a loss on the freshly restored WebGL2 context.
+            sceneRef.current.destroy(false);
             sceneRef.current = null;
           }
           const r = container.getBoundingClientRect();

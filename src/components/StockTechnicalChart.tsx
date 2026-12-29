@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback, useId } from "react";
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -460,9 +460,10 @@ export function StockTechnicalChart({
   const tvContainerRef = useRef<HTMLDivElement>(null);
   const timeoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const chartInstanceId = useId().replace(/:/g, "");
   const gradientId = useMemo(
-    () => `stockPriceAreaGrad-${stock.ticker.replace(/[^a-zA-Z0-9_-]/g, "_")}`,
-    [stock.ticker],
+    () => `stockPriceAreaGrad-${chartInstanceId}-${stock.ticker.replace(/[^a-zA-Z0-9_-]/g, "_")}`,
+    [chartInstanceId, stock.ticker],
   );
 
   // Decide effective active engine

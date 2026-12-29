@@ -6,7 +6,11 @@ import type { UserPasswordItem } from "../types";
 import { useModalFocus } from "../hooks/useModalFocus";
 import { useOverlayRoot } from "./ModalBase";
 import { generateSecurePassword } from "../lib/auth";
-import { readApiErrorMessage } from "../lib/auth";
+import {
+  ADMIN_SESSION_EXPIRED_MESSAGE,
+  clearAdminSession,
+  readApiErrorMessage,
+} from "../lib/auth";
 import {
   ADMIN_REQUEST_TIMEOUT_MS,
   fetchWithNetworkMark,
@@ -95,6 +99,7 @@ export function EditPasswordModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     if (!name.trim()) {
       setError("名前を入力してください");
       return;
@@ -174,7 +179,14 @@ export function EditPasswordModal({
         // gateway/500 page; never let the last case throw away the message.
         const errorPayload: unknown = await readJsonBody(res);
         if (!isMountedRef.current) return;
-        setError(readApiErrorMessage(errorPayload, res.status, "パスワード設定を更新できませんでした"));
+        if (res.status === 403) {
+          clearAdminSession();
+          setError(ADMIN_SESSION_EXPIRED_MESSAGE);
+        } else {
+          setError(
+            readApiErrorMessage(errorPayload, res.status, "パスワード設定を更新できませんでした"),
+          );
+        }
       }
     } catch (err) {
       if (isMountedRef.current) {
@@ -298,6 +310,7 @@ export function EditPasswordModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例: 山田太郎 / 営業推進チーム"
+              disabled={loading}
               required
               style={{
                 width: "100%",
@@ -336,7 +349,7 @@ export function EditPasswordModal({
                   setUnlimitedIndices(true);
                 }
               }}
-              disabled={item.id === "admin-master"}
+              disabled={loading || item.id === "admin-master"}
               style={{
                 width: "100%",
                 padding: "8px 12px",
@@ -381,7 +394,7 @@ export function EditPasswordModal({
                   type="checkbox"
                   aria-label="構成銘柄数を無制限に設定"
                   checked={role === "admin" || unlimitedStocks}
-                  disabled={role === "admin"}
+                  disabled={loading || role === "admin"}
                   onChange={(e) => setUnlimitedStocks(e.target.checked)}
                 />
                 <span>無制限</span>
@@ -394,6 +407,7 @@ export function EditPasswordModal({
                 min={1}
                 max={500}
                 value={maxStocksDraft}
+                disabled={loading}
                 onChange={(e) => setMaxStocksDraft(e.target.value)}
                 onBlur={() => {
                   const clamped = clampStocks(maxStocksDraft);
@@ -441,7 +455,7 @@ export function EditPasswordModal({
                   type="checkbox"
                   aria-label="作成可能指数上限数を無制限に設定"
                   checked={role === "admin" || unlimitedIndices}
-                  disabled={role === "admin"}
+                  disabled={loading || role === "admin"}
                   onChange={(e) => setUnlimitedIndices(e.target.checked)}
                 />
                 <span>無制限</span>
@@ -454,6 +468,7 @@ export function EditPasswordModal({
                 min={1}
                 max={100}
                 value={maxIndicesDraft}
+                disabled={loading}
                 onChange={(e) => setMaxIndicesDraft(e.target.value)}
                 onBlur={() => {
                   const clamped = clampIndices(maxIndicesDraft);
@@ -485,6 +500,7 @@ export function EditPasswordModal({
               <button
                 type="button"
                 onClick={() => setNewPassword(generateSecurePassword(12))}
+                disabled={loading}
                 className="btn btn-sm btn-outline"
                 style={{ padding: "2px 6px", fontSize: 11 }}
               >
@@ -496,6 +512,11 @@ export function EditPasswordModal({
               type="text"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
+              disabled={loading}
+              autoComplete="new-password"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               placeholder={
                 item.role !== "admin" && role === "admin"
                   ? "新しい管理者パスワード(必須)"
@@ -543,7 +564,7 @@ export function EditPasswordModal({
                 type="checkbox"
                 aria-label="アカウントの有効・一時停止状態を切り替え"
                 checked={isActive}
-                disabled={item.id === "admin-master"}
+                disabled={loading || item.id === "admin-master"}
                 onChange={(e) => setIsActive(e.target.checked)}
               />
               <span

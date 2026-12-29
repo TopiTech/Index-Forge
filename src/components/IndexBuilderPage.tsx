@@ -57,6 +57,9 @@ export function IndexBuilderPage({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Yield to any open modal dialog so Escape closes the modal first
+        // instead of simultaneously exiting builder fullscreen.
+        if (e.defaultPrevented || document.querySelector("[data-modal-dialog]")) return;
         if (document.fullscreenElement && document.exitFullscreen) {
           document.exitFullscreen().catch(() => {});
         }

@@ -53,6 +53,11 @@ export function toSafeDownloadFileName(raw: unknown, fallback = "download"): str
   // base name has to be clamped: truncating the whole string used to drop the
   // extension as soon as the base exceeded the budget.
   const extensionMatch = /\.[A-Za-z0-9]{1,10}$/.exec(cleaned);
+  // A dot-only extension input like ".csv" has no base name and would create a
+  // hidden file on Unix or an unnamed extension on Windows.
+  if (extensionMatch && extensionMatch[0].length === cleaned.length) {
+    return fallback;
+  }
   const extensionChars = extensionMatch ? Array.from(extensionMatch[0]) : [];
   const hasBaseBeforeExtension = cleanedChars.length > extensionChars.length;
   const extension = extensionChars.length > 0 && hasBaseBeforeExtension ? extensionChars.join("") : "";
@@ -60,8 +65,19 @@ export function toSafeDownloadFileName(raw: unknown, fallback = "download"): str
     ? cleanedChars.slice(0, cleanedChars.length - extensionChars.length)
     : cleanedChars;
   const maxBaseLength = Math.max(1, 80 - Array.from(extension).length);
-  const clampedBase = baseChars.slice(0, maxBaseLength).join("");
-  return clampedBase.length > 0 ? `${clampedBase}${extension}` : fallback;
+  // Strip leading/trailing dots and spaces so ".", "..", "..json", and Windows
+  // trailing-dot/space truncation cannot produce invalid or hidden names.
+  const trimmedBase = baseChars
+    .slice(0, maxBaseLength)
+    .join("")
+    .replace(/^[\s.]+|[\s.]+$/g, "");
+  if (trimmedBase.length === 0) return fallback;
+  // Prefix Windows reserved device names (CON, PRN, AUX, NUL, COM1-9, LPT1-9)
+  // so saving works cleanly on Windows filesystems.
+  const safeBase = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(trimmedBase)
+    ? `_${trimmedBase}`
+    : trimmedBase;
+  return `${safeBase}${extension}`;
 }
 
 /**

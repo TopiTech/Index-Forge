@@ -330,6 +330,7 @@
 
 :root[data-theme="light"] {
     --surface-hover: rgba(15, 23, 42, 0.06);
+    --text-on-accent: #ffffff;
     --neon-magenta: #a21caf;
     --neon-yellow: #a16207;
     --neon-red: #be123c;
@@ -339,6 +340,7 @@
 }
 
 :root[data-theme="dark"] {
+    --text-on-accent: #090d16;
     color-scheme: dark;
 }
 
