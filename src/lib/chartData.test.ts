@@ -226,4 +226,15 @@ describe("downsampleLTTB", () => {
     expect(downsampleLTTB(twoPoints, 2)).toEqual(twoPoints);
     expect(downsampleLTTB(twoPoints, 1)).toEqual(twoPoints);
   });
+
+  it("leaves the series untouched for NaN/non-finite thresholds and floors fractional thresholds", () => {
+    const points = Array.from({ length: 20 }, (_, i) => ({
+      date: `2026-02-${String(i + 1).padStart(2, "0")}`,
+      value: i,
+    }));
+    expect(downsampleLTTB(points, Number.NaN)).toEqual(points);
+    expect(downsampleLTTB(points, Number.POSITIVE_INFINITY)).toEqual(points);
+    expect(downsampleLTTB(points, 5.9)).toHaveLength(5);
+    expect(downsampleLTTB(points, 3.1)[0]).toEqual(points[0]);
+  });
 });

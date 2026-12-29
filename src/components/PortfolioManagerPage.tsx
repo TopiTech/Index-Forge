@@ -95,6 +95,17 @@ const SECTOR_COLORS = [
   "#64748b",
 ];
 
+/**
+ * Largest portfolio CSV accepted by the importer.
+ *
+ * `FileReader.readAsText` loads the whole selection into memory as one string,
+ * so an accidentally chosen huge file froze the page before any row parser
+ * could reject it. A holdings export is a few kilobytes; 5 MB is a generous
+ * ceiling that still bounds memory use.
+ */
+const MAX_CSV_IMPORT_BYTES = 5 * 1024 * 1024;
+export const MAX_CSV_IMPORT_SIZE_LABEL = "5MB";
+
 export function PortfolioManagerPage({
   onNavigate,
   onOpenStockDetail,
@@ -350,6 +361,7 @@ export function PortfolioManagerPage({
       }, 0);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [positions, watchlist]);
 
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -741,6 +753,15 @@ export function PortfolioManagerPage({
     // large read was in flight did not fire `change` at all. The later reset
     // remains for the normal completion path and is sequence-guarded.
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (file.size > MAX_CSV_IMPORT_BYTES) {
+      // Reject before reading, and supersede/abort any read still in flight so
+      // the previous selection's late callback cannot win after this one.
+      csvImportSequenceRef.current += 1;
+      csvReaderRef.current?.abort();
+      csvReaderRef.current = null;
+      info(`CSVファイルが大きすぎます（最大${MAX_CSV_IMPORT_SIZE_LABEL}まで）。`);
+      return;
+    }
     const sequence = csvImportSequenceRef.current + 1;
     csvImportSequenceRef.current = sequence;
     const isCurrent = () =>

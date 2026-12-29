@@ -20,9 +20,8 @@ import {
   extractApiErrorMessage,
   fetchWithNetworkMark,
   isFetchTimeoutError,
+  parseCalculateResponse,
   readJsonBody,
-  sanitizeIndexSeries,
-  sanitizeStockUniverse,
 } from "../lib/apiContract";
 import { filterByTimeframe } from "../lib/timeframe";
 import { isPriceCacheFresh, jstDateString } from "../lib/marketCache";
@@ -435,21 +434,23 @@ export function useSimulation(
         let serverErrorMessage: string | null = null;
 
         if (calcRes.ok) {
-          const data = await readJsonBody<{ stockUniverse?: unknown; series?: unknown }>(calcRes);
+          const rawData: unknown = await readJsonBody(calcRes);
           // The response body is read asynchronously: a superseded request must
           // not publish its universe/series for a basket that no longer exists.
           if (controller.signal.aborted || isSuperseded()) return;
+          // HTTP 200 でも JSON でない本文(プロキシのHTMLエラー画面等)や
+          // 契約と違う JSON (配列・プリミティブ・別物のオブジェクト) は、
+          // 非2xx応答と同じ理由表示に落とす。生の SyntaxError を汎用の
+          // ネットワークエラー扱いにすると原因が消えてしまう。
+          const data = parseCalculateResponse(rawData);
           if (!data) {
-            // HTTP 200 でも JSON でない本文(プロキシのHTMLエラー画面等)は、
-            // 非2xx応答と同じ理由表示に落とす。生の SyntaxError を汎用の
-            // ネットワークエラー扱いにすると原因が消えてしまう。
             serverErrorMessage = `指数の計算に失敗しました (HTTP ${calcRes.status})`;
           } else {
             // Same untrusted-200 rule as the dashboard hook: a malformed
             // entry must fall back to demo data instead of throwing inside
             // calculateCustomIndex.
-            universe = sanitizeStockUniverse(data.stockUniverse);
-            series = sanitizeIndexSeries(data.series);
+            universe = data.stockUniverse;
+            series = data.series;
           }
 
           if (requestBasket.length > 0 && universe.length > 0) {
@@ -954,7 +955,7 @@ export function getTickerBasePrice(ticker: string): number {
     "6920": 21500,
   };
   const cleanTicker = normalizeTicker(ticker).replace(/\.T$/, "");
-  if (KNOWN_PRICES[cleanTicker]) return KNOWN_PRICES[cleanTicker];
+  if (Object.hasOwn(KNOWN_PRICES, cleanTicker)) return KNOWN_PRICES[cleanTicker];
   let hash = 0;
   for (let i = 0; i < cleanTicker.length; i++)
     hash = (hash * 31 + cleanTicker.charCodeAt(i)) & 0xffff;

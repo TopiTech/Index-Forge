@@ -90,15 +90,20 @@ export function downsampleLTTB<T extends { date: string; value: number }>(
   data: T[],
   threshold: number = 200,
 ): T[] {
-  if (data.length <= threshold || threshold < 3) return data;
+  // A non-finite threshold made every comparison false: the loop never ran and
+  // the function returned only the first and last points. Fall back to the
+  // default budget instead, and floor a fractional threshold so it never
+  // produces more points than requested.
+  const target = Number.isFinite(threshold) ? Math.floor(threshold) : 200;
+  if (data.length <= target || target < 3) return data;
 
   const sampled: T[] = [];
-  const bucketSize = (data.length - 2) / (threshold - 2);
+  const bucketSize = (data.length - 2) / (target - 2);
 
   let aIndex = 0;
   sampled.push(data[aIndex]); // Always add the first point
 
-  for (let i = 0; i < threshold - 2; i++) {
+  for (let i = 0; i < target - 2; i++) {
     // Calculate average for the next bucket (c)
     const nextBucketStart = Math.floor((i + 1) * bucketSize) + 1;
     const nextBucketEnd = Math.min(Math.floor((i + 2) * bucketSize) + 1, data.length);

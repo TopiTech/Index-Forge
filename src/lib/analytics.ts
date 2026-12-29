@@ -76,7 +76,13 @@ export function calculateSMA(data: number[], window: number): (number | null)[] 
 
 export function roundSafe(n: number, decimals: number, fallback = 0): number {
   if (typeof n !== "number" || !Number.isFinite(n)) return fallback;
-  const rounded = Number(n.toFixed(decimals));
+  // Number.prototype.toFixed throws RangeError outside 0..100 and coerces a
+  // non-finite precision to 0. Clamp so a bad caller-supplied precision can
+  // never crash a calculation or silently change the rounding mode.
+  const safeDecimals = Number.isFinite(decimals)
+    ? Math.min(100, Math.max(0, Math.trunc(decimals)))
+    : 0;
+  const rounded = Number(n.toFixed(safeDecimals));
   return Object.is(rounded, -0) ? 0 : rounded;
 }
 

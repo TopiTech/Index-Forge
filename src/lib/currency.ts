@@ -19,20 +19,25 @@ export interface CurrencyMeta {
  * Japanese indices (^N225, ^TOPX), and USDJPY exchange rate use "JPY".
  * US/global equities (AAPL, NVDA), US indices (^GSPC), and USD cryptos use "USD".
  */
+function normalizeMarketKey(market?: string | null): string {
+  return typeof market === "string" ? market.trim().toUpperCase() : "";
+}
+
 export function detectStockCurrency(
   ticker?: string | null,
   market?: string | null,
 ): CurrencyCode {
-  if (market === "US") return "USD";
+  const marketKey = normalizeMarketKey(market);
+  if (marketKey === "US") return "USD";
   if (
-    market === "PRIME" ||
-    market === "STANDARD" ||
-    market === "GROWTH" ||
-    market === "ETF" ||
-    market === "REIT" ||
-    market === "PRO" ||
-    market === "TSE" ||
-    market === "JP"
+    marketKey === "PRIME" ||
+    marketKey === "STANDARD" ||
+    marketKey === "GROWTH" ||
+    marketKey === "ETF" ||
+    marketKey === "REIT" ||
+    marketKey === "PRO" ||
+    marketKey === "TSE" ||
+    marketKey === "JP"
   ) {
     return "JPY";
   }
@@ -129,7 +134,7 @@ export function isHighPrecisionFx(
   market?: string | null,
 ): boolean {
   if (detectStockCurrency(ticker, market) !== "USD") return false;
-  if (market === "FX") return true;
+  if (normalizeMarketKey(market) === "FX") return true;
   const trimmed =
     typeof ticker === "string"
       ? ticker
@@ -227,7 +232,13 @@ export function formatUsdWithJpyEstimate(
   if (typeof usdPrice !== "number" || !Number.isFinite(usdPrice) || usdPrice <= 0) return "---";
   const formattedUsd = `$${usdPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const rate = Number.isFinite(usdJpyRate) && usdJpyRate > 0 ? usdJpyRate : 155;
-  const estimatedJpy = Math.round(usdPrice * rate);
+  const rawEstimatedJpy = usdPrice * rate;
+  // A finite but enormous price (or rate) can overflow the product to
+  // Infinity; `Infinity.toLocaleString()` renders "∞円", so omit the estimate
+  // rather than display a fabricated-looking conversion.
+  if (!Number.isFinite(rawEstimatedJpy)) return formattedUsd;
+  const estimatedJpy = Math.round(rawEstimatedJpy);
+  if (!Number.isFinite(estimatedJpy)) return formattedUsd;
   return `${formattedUsd} (約${estimatedJpy.toLocaleString("ja-JP")}円)`;
 }
 

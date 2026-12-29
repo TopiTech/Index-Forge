@@ -58,6 +58,19 @@ describe("useIndices list fetch: network failure vs HTTP error (M-7 second half)
     );
     const { result } = renderHook(() => useIndices());
 
+    await waitFor(() => expect(result.current.error).toBe("サーバーでエラーが発生しました。"));
+
+    expect(result.current.error).not.toBe(NETWORK_UNREACHABLE_MESSAGE);
+    expect(result.current.indices).toEqual(DEFAULT_INDICES);
+  });
+
+  it("falls back to the generic message for a non-JSON HTTP error body", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>gateway error</html>", { status: 502 })),
+    );
+    const { result } = renderHook(() => useIndices());
+
     await waitFor(() => expect(result.current.error).toBe("指数一覧の取得に失敗しました"));
 
     expect(result.current.error).not.toBe(NETWORK_UNREACHABLE_MESSAGE);
@@ -137,6 +150,61 @@ describe("useIndices list fetch: network failure vs HTTP error (M-7 second half)
     } finally {
       setItemSpy.mockRestore();
     }
+  });
+
+  it("keeps the cached list when a 200 body is JSON but not an index list", async () => {
+    window.localStorage.setItem("osi_indices_cache", JSON.stringify([CACHED_INDEX]));
+    for (const malformed of [{}, [{ bogus: true }], { error: "unexpected" }]) {
+      window.localStorage.setItem("osi_indices_cache", JSON.stringify([CACHED_INDEX]));
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          async () =>
+            new Response(JSON.stringify(malformed), {
+              status: 200,
+              headers: { "content-type": "application/json" },
+            }),
+        ),
+      );
+      const { result, unmount } = renderHook(() => useIndices());
+      await waitFor(() =>
+        expect(result.current.error).toBe("指数一覧の応答を解析できませんでした"),
+      );
+      expect(result.current.indices).toEqual([CACHED_INDEX]);
+      // A malformed body must not erase the persisted copy either.
+      expect(window.localStorage.getItem("osi_indices_cache")).toContain("idx-cached");
+      unmount();
+    }
+  });
+
+  it("does not report success or persist an owner token when saving returns a non-JSON 200", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          return new Response("<html>proxy error</html>", {
+            status: 200,
+            headers: { "content-type": "text/html" },
+          });
+        }
+        return new Response(JSON.stringify([CACHED_INDEX]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }),
+    );
+
+    const { result } = renderHook(() => useIndices());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let outcome: Awaited<ReturnType<typeof result.current.saveCustomIndex>> | undefined;
+    await act(async () => {
+      outcome = await result.current.saveCustomIndex(CACHED_INDEX, "owner-token-input");
+    });
+
+    expect(outcome?.ok).toBe(false);
+    expect(outcome?.error).toBe("指数の保存の応答を解析できませんでした");
+    expect(window.localStorage.getItem("custom_index_owners")).toBeNull();
   });
 
   it("stays silent when the in-hook timeout aborts the hanging request", async () => {

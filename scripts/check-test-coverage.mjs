@@ -59,7 +59,16 @@ const IGNORED_DIRS = new Set([
   ".vite",
   ".wrangler",
   ".next",
+  // Hidden agent/tool workspace directories: they can contain test-shaped
+  // scratch files that no runner owns, and must not make the gate fail.
+  ".agent",
+  ".agents",
+  ".claude",
+  ".commandcode",
+  ".codewhale",
   ".freebuff",
+  ".mimo",
+  ".pi",
 ]);
 
 export function isTestFileName(name) {

@@ -59,6 +59,39 @@ import { safeRandomId } from "../lib/randomId";
 import { useTheme } from "../lib/theme";
 import { TurnstileWidget, type TurnstileWidgetRef } from "./TurnstileWidget";
 
+/** JST formatter for account creation dates: the Worker stores epoch seconds and the rest of the app displays JST. */
+const adminCreatedDateFormatter = new Intl.DateTimeFormat("ja-JP", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "Asia/Tokyo",
+});
+
+/** Largest epoch-second value that still maps to a valid Date (ms limit / 1000). */
+const MAX_CREATED_AT_SECONDS = 8_640_000_000_000;
+
+/**
+ * Format an account's `created_at` (epoch seconds) as a JST calendar date.
+ *
+ * The console used `toLocaleDateString("ja-JP")` without a time zone, so an
+ * account created late in the JST evening showed the previous day to any
+ * viewer west of Japan (the app labels every other timestamp as JST). Invalid
+ * values keep the "--" placeholder instead of rendering "Invalid Date".
+ */
+export function formatAdminCreatedDate(createdAt: unknown): string {
+  if (
+    typeof createdAt !== "number" ||
+    !Number.isFinite(createdAt) ||
+    createdAt <= 0 ||
+    createdAt > MAX_CREATED_AT_SECONDS
+  ) {
+    return "--";
+  }
+  const date = new Date(createdAt * 1000);
+  if (Number.isNaN(date.getTime())) return "--";
+  return adminCreatedDateFormatter.format(date);
+}
+
 /**
  * Message shown when the administrator session is no longer accepted.
  *
@@ -2066,12 +2099,7 @@ export function AdminDashboard({
                         <td>
                           <div style={{ fontWeight: 600 }}>{item.name}</div>
                           <div className="muted tiny mono">
-                            {typeof item.created_at === "number" &&
-                            Number.isFinite(item.created_at) &&
-                            item.created_at > 0 &&
-                            item.created_at * 1000 <= 8_640_000_000_000_000
-                              ? new Date(item.created_at * 1000).toLocaleDateString("ja-JP")
-                              : "--"}
+                            {formatAdminCreatedDate(item.created_at)}
                           </div>
                         </td>
                         <td>

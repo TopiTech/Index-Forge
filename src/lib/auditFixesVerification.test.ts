@@ -186,7 +186,9 @@ describe("Audit Fixes Verification: D1 SQL Syntax & Quota Write Guard", () => {
     expect(res.status).toBe(200);
 
     // Verify none of the prepared DELETE statements contain "WHERE ... WHERE"
-    const deleteBasketQueries = preparedQueries.filter((q) => q.includes("DELETE FROM basket_items"));
+    const deleteBasketQueries = preparedQueries.filter((q) =>
+      q.includes("DELETE FROM basket_items WHERE index_id = ?"),
+    );
     expect(deleteBasketQueries.length).toBeGreaterThan(0);
     for (const q of deleteBasketQueries) {
       expect(q).not.toMatch(/WHERE\s+index_id\s*=\s*\?\s*WHERE/i);

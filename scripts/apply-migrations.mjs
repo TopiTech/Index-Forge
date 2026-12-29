@@ -49,6 +49,12 @@ export function computePendingMigrations(probe, steps = REQUIRED_MIGRATION_STEPS
       if (indexes.has(step.name)) {
         pending.push(step);
       }
+    } else if (step.type === "repair") {
+      // A repair only matters while the unique index it precedes is missing:
+      // the index existing proves the invariant already holds.
+      if (!indexes.has(step.beforeIndex)) {
+        pending.push(step);
+      }
     } else if (step.type === "column") {
       // If parent table does not exist yet, CREATE TABLE step handles all columns
       if (!tables.has(step.table)) continue;
@@ -128,14 +134,32 @@ export function probeDatabase(targetFlag, configPath = "wrangler.local.jsonc", d
   return { tables, indexes, columns };
 }
 
-function getWranglerRunner() {
+/**
+ * Upper bound for one Wrangler CLI invocation.
+ *
+ * Every call is a network round-trip (remote) or a local D1 spin-up; without a
+ * timeout a stalled Wrangler process hangs the migration step forever, leaving
+ * an operator unable to tell a slow database from a dead one.
+ */
+export const MIGRATION_COMMAND_TIMEOUT_MS = 120_000;
+
+/** Wrangler JSON responses for sqlite_master/PRAGMA can exceed the 1 MiB default. */
+const MIGRATION_COMMAND_MAX_BUFFER_BYTES = 16 * 1024 * 1024;
+
+export function getWranglerRunner() {
   const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
   const localWranglerBin = resolve(repoRoot, "node_modules/wrangler/bin/wrangler.js");
+  const baseOptions = {
+    encoding: "utf8",
+    stdio: ["pipe", "pipe", "pipe"],
+    timeout: MIGRATION_COMMAND_TIMEOUT_MS,
+    maxBuffer: MIGRATION_COMMAND_MAX_BUFFER_BYTES,
+  };
   if (existsSync(localWranglerBin)) {
     return {
       cmd: process.execPath,
       baseArgs: [localWranglerBin],
-      options: { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] },
+      options: baseOptions,
     };
   }
 
@@ -145,8 +169,7 @@ function getWranglerRunner() {
     cmd: isWindows ? "npx.cmd" : "npx",
     baseArgs: ["wrangler"],
     options: {
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "pipe"],
+      ...baseOptions,
       shell: isWindows,
     },
   };
@@ -172,7 +195,11 @@ function execWrangler(targetFlag, configPath, dbName, sql) {
   } catch (err) {
     const stderr = err.stderr ? String(err.stderr) : "";
     const stdout = err.stdout ? String(err.stdout) : "";
-    throw new Error(`Wrangler execution failed for [${sql}]: ${stderr || stdout || err.message}`);
+    const detail =
+      err?.code === "ETIMEDOUT"
+        ? `timed out after ${MIGRATION_COMMAND_TIMEOUT_MS}ms`
+        : stderr || stdout || err.message;
+    throw new Error(`Wrangler execution failed for [${sql}]: ${detail}`);
   }
 }
 
@@ -193,7 +220,9 @@ export function runMigration(targetFlag = "--local", configPath = "wrangler.loca
           ? `Column ${step.table}.${step.name}`
           : step.type === "drop_index"
             ? `DROP INDEX ${step.name}`
-            : `${step.type.toUpperCase()} ${step.name}`;
+            : step.type === "repair"
+              ? `Repair ${step.name} (before ${step.beforeIndex})`
+              : `${step.type.toUpperCase()} ${step.name}`;
       process.stdout.write(`   Applying ${desc}... `);
       try {
         exec(targetFlag, configPath, dbName, step.sql);

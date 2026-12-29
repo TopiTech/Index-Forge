@@ -78,4 +78,12 @@ describe("safeRandomId", () => {
     expect(() => safeRandomId(8)).not.toThrow();
     spy.mockRestore();
   });
+
+  it("clamps invalid, zero or non-finite byte lengths instead of throwing", () => {
+    expect(safeRandomId(0)).toMatch(/^[0-9a-f]{2}$/);
+    expect(safeRandomId(-5)).toMatch(/^[0-9a-f]{2}$/);
+    expect(safeRandomId(Number.NaN)).toHaveLength(32);
+    expect(safeRandomId(2.9)).toHaveLength(4);
+    expect(() => safeRandomId(Number.POSITIVE_INFINITY)).not.toThrow();
+  });
 });

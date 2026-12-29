@@ -12,6 +12,8 @@ export interface SchemaStep {
   existing?: { kind: "table" | "index"; name: string };
   /** Column that makes this step unnecessary; skipped when its table is absent. */
   column?: { table: string; name: string };
+  /** Idempotent legacy-data repair that runs only while the existing object is absent. */
+  repair?: string;
   sql: string;
 }
 
@@ -178,6 +180,21 @@ export const REQUIRED_SCHEMA_STEPS: SchemaStep[] = [
   {
     column: { table: "access_passwords", name: "max_indices" },
     sql: `ALTER TABLE access_passwords ADD COLUMN max_indices INTEGER DEFAULT NULL`,
+  },
+  {
+    existing: { kind: "index", name: "idx_basket_items_index_ticker_upper" },
+    repair: "basket_items_dedupe_case_variants",
+    sql: `DELETE FROM basket_items WHERE rowid NOT IN (SELECT (SELECT b2.rowid FROM basket_items b2 WHERE b2.index_id = b.index_id AND UPPER(b2.ticker) = UPPER(b.ticker) ORDER BY CASE WHEN b2.ticker = UPPER(b2.ticker) THEN 0 ELSE 1 END, b2.rowid DESC LIMIT 1) FROM basket_items b GROUP BY b.index_id, UPPER(b.ticker))`,
+  },
+  {
+    existing: { kind: "index", name: "idx_basket_items_index_ticker_upper" },
+    repair: "basket_items_uppercase_tickers",
+    sql: `UPDATE basket_items SET ticker = UPPER(ticker) WHERE ticker != UPPER(ticker)`,
+  },
+  {
+    existing: { kind: "index", name: "idx_basket_items_index_ticker_upper" },
+    sql: `CREATE UNIQUE INDEX IF NOT EXISTS idx_basket_items_index_ticker_upper
+    ON basket_items(index_id, UPPER(ticker))`,
   },
   {
     existing: { kind: "index", name: "idx_rate_limits_window_start" },

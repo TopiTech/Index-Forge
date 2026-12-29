@@ -69,7 +69,10 @@ export function resolveTradingViewSymbol(
   if (!ticker || !ticker.trim()) return { symbol: null, isSupported: false };
   const clean = ticker.trim().toUpperCase();
 
-  if (SPECIAL_EMBED_MAP[clean]) {
+  // Own-property lookup only: an unguarded index on this object also walks
+  // Object.prototype, so a key matching a member name would return a function
+  // instead of the declared string symbol.
+  if (Object.hasOwn(SPECIAL_EMBED_MAP, clean)) {
     return { symbol: SPECIAL_EMBED_MAP[clean], isSupported: true };
   }
 
@@ -124,7 +127,7 @@ export function getTradingViewWebUrl(ticker: string, market?: string): string {
   const clean = ticker.trim().toUpperCase();
 
   // 1. Check special web slug mappings
-  if (SPECIAL_WEB_SLUGS[clean]) {
+  if (Object.hasOwn(SPECIAL_WEB_SLUGS, clean)) {
     return `https://jp.tradingview.com/symbols/${SPECIAL_WEB_SLUGS[clean]}/`;
   }
 

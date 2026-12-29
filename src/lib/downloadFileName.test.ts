@@ -58,6 +58,17 @@ describe("toSafeDownloadFileName", () => {
     expect(toSafeDownloadFileName(123)).toBe("123");
     expect(toSafeDownloadFileName(0)).toBe("0");
   });
+
+  it("falls back instead of throwing when the value cannot be stringified", () => {
+    const nullProto = Object.create(null) as object;
+    expect(toSafeDownloadFileName(nullProto, "fallback")).toBe("fallback");
+    const throwing = {
+      toString() {
+        throw new TypeError("no string form");
+      },
+    };
+    expect(toSafeDownloadFileName(throwing, "fallback")).toBe("fallback");
+  });
 });
 
 describe("toFiniteNumberOr", () => {
@@ -86,5 +97,16 @@ describe("toFiniteNumberOr", () => {
     for (const raw of ["", "abc", "NaN", "Infinity", "1e999"]) {
       expect(Number.isFinite(toFiniteNumberOr(raw, 5))).toBe(true);
     }
+  });
+
+  it("returns the fallback instead of throwing for values without string conversion", () => {
+    expect(toFiniteNumberOr(Object.create(null), 5)).toBe(5);
+    const throwing = {
+      toString() {
+        throw new TypeError("no string form");
+      },
+    };
+    expect(toFiniteNumberOr(throwing, 5)).toBe(5);
+    expect(toFiniteNumberOr(" 1e309 ", 5)).toBe(5);
   });
 });

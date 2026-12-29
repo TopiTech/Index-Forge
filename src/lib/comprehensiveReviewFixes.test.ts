@@ -343,7 +343,7 @@ describe("Comprehensive Review Fixes", () => {
         },
         run: (query) => {
           if (
-            query.includes("INSERT OR REPLACE INTO basket_items") &&
+            query.includes("INSERT INTO basket_items") &&
             query.includes("SELECT ?, ?, ?, ?, ?")
           ) {
             // D1 reports no change when the conditional INSERT sees that a
@@ -481,7 +481,7 @@ describe("Comprehensive Review Fixes", () => {
       expect(res.status).toBe(200);
       const statements = db.batch.mock.calls[0][0] as Array<{ query: string }>;
       const basketWrites = statements.filter((statement) =>
-        statement.query.includes("INSERT OR REPLACE INTO basket_items"),
+        statement.query.includes("INSERT INTO basket_items"),
       );
       expect(statements).toHaveLength(29); // upsert + delete + ceil(500 / 19) writes
       expect(basketWrites).toHaveLength(27);

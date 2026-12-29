@@ -22,6 +22,7 @@ import {
   REQUIRED_MIGRATION_STEPS,
   computePendingMigrations,
 } from "../../scripts/apply-migrations.mjs";
+import { LEGACY_DATA_REPAIRS } from "../../scripts/schema-source.mjs";
 
 const repoRoot = resolve(__dirname, "../..");
 const schemaSql = readFileSync(resolve(repoRoot, "schema.sql"), "utf8");
@@ -143,6 +144,7 @@ const normalize = (sql: string) => sql.replace(/\s+/g, " ").trim();
 interface WorkerStep {
   existing?: { kind: "table" | "index"; name: string };
   column?: { table: string; name: string };
+  repair?: string;
   sql: string;
 }
 
@@ -150,6 +152,7 @@ interface MigrationStep {
   type: string;
   name: string;
   table?: string;
+  beforeIndex?: string;
   sql: string;
 }
 
@@ -179,7 +182,13 @@ function compare(
   const workerColumns = new Map<string, string>();
   const workerIndexes = new Map<string, string>();
   for (const step of workerSteps) {
-    if (step.existing?.kind === "table") workerTables.set(step.existing.name, step.sql);
+    if (step.repair) {
+      // A repair step is gated by the index it precedes and must appear only
+      // while that index is absent; it carries repair SQL, not index DDL.
+      if (step.existing?.kind !== "index") {
+        problems.push(`Worker repair ${step.repair} is not gated by an index`);
+      }
+    } else if (step.existing?.kind === "table") workerTables.set(step.existing.name, step.sql);
     else if (step.existing?.kind === "index") workerIndexes.set(step.existing.name, step.sql);
     else if (step.column) {
       workerColumns.set(`${step.column.table}.${step.column.name}`, step.sql);
@@ -257,6 +266,25 @@ function compare(
     cliIndexes,
   );
 
+  // Legacy data repairs are canonical in scripts/schema-source.mjs; every
+  // artifact must carry exactly those repairs, before the matching index.
+  const expectedRepairs = new Map(
+    LEGACY_DATA_REPAIRS.map((repair) => [repair.name, `${repair.beforeIndex}\n${repair.sql}`]),
+  );
+  const cliRepairs = new Map(
+    cliSteps
+      .filter((step) => step.type === "repair")
+      .map((step) => [step.name, `${step.beforeIndex}\n${step.sql}`]),
+  );
+  check("migration repair", expectedRepairs, cliRepairs);
+  const workerRepairEntries = new Map<string, string>();
+  for (const step of workerSteps) {
+    if (!step.repair) continue;
+    // The gate index recorded on the step must be the repair's beforeIndex.
+    workerRepairEntries.set(step.repair, `${step.existing?.name}\n${step.sql}`);
+  }
+  check("worker repair", expectedRepairs, workerRepairEntries);
+
   const expectedDrops = ["idx_access_passwords_hash", "idx_basket_items_index_id"];
   const actualDrops = cliSteps
     .filter((step) => step.type === "drop_index")
@@ -274,7 +302,7 @@ const expected = parseExpected(schemaSql);
 describe("D1: schema.sql is the single source of truth", () => {
   it("is the only definition of the deployed shape", () => {
     expect(expected.tables).toHaveLength(12);
-    expect(expected.indexes).toHaveLength(7);
+    expect(expected.indexes).toHaveLength(8);
     expect(
       expected.tables.flatMap((table) => table.columns.filter((column) => column.legacyAdd)),
     ).toHaveLength(7);
@@ -329,6 +357,14 @@ describe("D1: schema.sql is the single source of truth", () => {
     expect(migrationSql).toContain("DROP INDEX IF EXISTS idx_basket_items_index_id;");
     expect(migrationSql).toContain("DROP INDEX IF EXISTS idx_access_passwords_hash;");
     expect(migrationSql).toContain("UPDATE indices SET owner_token_issued_at");
+    for (const repair of LEGACY_DATA_REPAIRS) {
+      expect(migrationSql).toContain(repair.sql);
+      // Each repair must appear before the unique index it guards, or the
+      // migration fails on a database that still holds duplicate rows.
+      expect(migrationSql.indexOf(repair.sql)).toBeLessThan(
+        migrationSql.indexOf(`CREATE UNIQUE INDEX IF NOT EXISTS ${repair.beforeIndex}`),
+      );
+    }
   });
 
   it("leaves an already provisioned database with nothing to migrate", () => {

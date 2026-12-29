@@ -14,9 +14,15 @@
  * unpredictability matters, and the Worker always has Web Crypto.
  */
 export function safeRandomId(byteLength = 16): string {
+  // getRandomValues rejects an empty/oversized array (spec quota: 65536 bytes)
+  // with a DOMException. Callers pass small constant sizes, but a NaN or
+  // out-of-range value from a caller bug must not crash id generation.
+  const size = Number.isFinite(byteLength)
+    ? Math.min(65536, Math.max(1, Math.floor(byteLength)))
+    : 16;
   const webCrypto = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
   if (webCrypto && typeof webCrypto.getRandomValues === "function") {
-    const bytes = webCrypto.getRandomValues(new Uint8Array(byteLength));
+    const bytes = webCrypto.getRandomValues(new Uint8Array(size));
     return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   }
   fallbackCounter += 1;

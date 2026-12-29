@@ -60,8 +60,18 @@ export function calculateDiversificationScore(weights: readonly number[]): Diver
   }
 
   // 100%基準に正規化して二乗和を算出
-  const normalizedPercentages = validWeights.map((w) => (w / sum) * 100);
-  const hhi = Math.round(normalizedPercentages.reduce((acc, pct) => acc + pct * pct, 0));
+  // A sum of large finite weights can overflow to Infinity: every share would
+  // become 0 (HHI 0 => 高度に分散). Scale by the largest weight instead.
+  let normalizedPercentages: number[];
+  if (Number.isFinite(sum)) {
+    normalizedPercentages = validWeights.map((w) => (w / sum) * 100);
+  } else {
+    const maxWeight = validWeights.reduce((max, w) => (w > max ? w : max), 0);
+    const scaledTotal = validWeights.reduce((acc, w) => acc + w / maxWeight, 0);
+    normalizedPercentages = validWeights.map((w) => (w / maxWeight / scaledTotal) * 100);
+  }
+  const rawHhi = normalizedPercentages.reduce((acc, pct) => acc + pct * pct, 0);
+  const hhi = Number.isFinite(rawHhi) ? Math.round(rawHhi) : 10000;
 
   // 有効銘柄数 (Effective Number of Constituents: 10000 / HHI)
   const effectiveConstituentCount = hhi > 0 ? Number((10000 / hhi).toFixed(1)) : 0;

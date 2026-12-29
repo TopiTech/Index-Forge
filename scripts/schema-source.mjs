@@ -54,6 +54,44 @@ export const LEGACY_INDEX_CLEANUP = [
   },
 ];
 
+/**
+ * Idempotent legacy-data repairs that must run before a unique index exists,
+ * because pre-existing rows would otherwise make its creation fail.
+ *
+ * A repair is only run while its target index is absent: once the index
+ * exists the invariant already holds, so duplicate work (and D1 writes) are
+ * skipped. Every repair is itself idempotent so a partial failure can simply
+ * be retried.
+ */
+export const LEGACY_DATA_REPAIRS = [
+  {
+    // Keep one row per (index_id, UPPER(ticker)): prefer a canonical
+    // upper-case row (the spelling current writers store), then the newest
+    // row, so a later edit wins like an ordinary upsert.
+    name: "basket_items_dedupe_case_variants",
+    beforeIndex: "idx_basket_items_index_ticker_upper",
+    sql:
+      "DELETE FROM basket_items WHERE rowid NOT IN (" +
+      "SELECT (" +
+      "SELECT b2.rowid FROM basket_items b2 " +
+      "WHERE b2.index_id = b.index_id AND UPPER(b2.ticker) = UPPER(b.ticker) " +
+      "ORDER BY CASE WHEN b2.ticker = UPPER(b2.ticker) THEN 0 ELSE 1 END, b2.rowid DESC LIMIT 1" +
+      ") FROM basket_items b GROUP BY b.index_id, UPPER(b.ticker))",
+  },
+  {
+    // After deduplication the canonical upper-case spelling cannot conflict
+    // with the table UNIQUE(index_id, ticker). Tickers are ASCII-only by the
+    // API contract (isValidTicker), so SQLite UPPER() is exact here.
+    name: "basket_items_uppercase_tickers",
+    beforeIndex: "idx_basket_items_index_ticker_upper",
+    sql: "UPDATE basket_items SET ticker = UPPER(ticker) WHERE ticker != UPPER(ticker)",
+  },
+];
+
+function repairsBeforeIndex(indexName) {
+  return LEGACY_DATA_REPAIRS.filter((repair) => repair.beforeIndex === indexName);
+}
+
 export function readSchemaSql() {
   return readFileSync(schemaPath(), "utf8");
 }
@@ -214,6 +252,13 @@ export function buildSchemaSteps(sql) {
     steps.push({ column: { table: column.table, name: column.name }, sql: column.sql });
   }
   for (const index of schema.indexes) {
+    for (const repair of repairsBeforeIndex(index.name)) {
+      steps.push({
+        existing: { kind: "index", name: index.name },
+        repair: repair.name,
+        sql: repair.sql,
+      });
+    }
     steps.push({ existing: { kind: "index", name: index.name }, sql: index.sql });
   }
   return steps;
@@ -230,7 +275,15 @@ export function buildMigrationSteps(sql) {
       name: column.name,
       sql: column.sql,
     })),
-    ...schema.indexes.map((index) => ({ type: "index", name: index.name, sql: index.sql })),
+    ...schema.indexes.flatMap((index) => [
+      ...repairsBeforeIndex(index.name).map((repair) => ({
+        type: "repair",
+        name: repair.name,
+        beforeIndex: index.name,
+        sql: repair.sql,
+      })),
+      { type: "index", name: index.name, sql: index.sql },
+    ]),
     ...LEGACY_INDEX_CLEANUP,
   ];
 }
@@ -287,6 +340,9 @@ export function renderWorkerStepsModule(sql) {
       if (step.column) {
         fields.push(`column: { table: "${step.column.table}", name: "${step.column.name}" }`);
       }
+      if (step.repair) {
+        fields.push(`repair: "${step.repair}"`);
+      }
       fields.push(`sql: \`${escapeTemplateLiteral(step.sql)}\``);
       return `  {\n    ${fields.join(",\n    ")},\n  },`;
     })
@@ -299,6 +355,8 @@ export interface SchemaStep {
   existing?: { kind: "table" | "index"; name: string };
   /** Column that makes this step unnecessary; skipped when its table is absent. */
   column?: { table: string; name: string };
+  /** Idempotent legacy-data repair that runs only while the existing object is absent. */
+  repair?: string;
   sql: string;
 }
 
@@ -331,7 +389,13 @@ export function renderLegacyMigration(sql) {
       ...legacyColumnSteps(schema).map((column) => semicolon(column.sql)),
     ].join("\n\n"),
     [
-      "-- Indexes (idempotent).",
+      [
+        "-- Legacy data repairs (idempotent): reconcile rows that would violate",
+        "-- the unique indexes created below. Run them only when the index is missing.",
+      ].join("\n"),
+      ...schema.indexes.flatMap((index) =>
+        repairsBeforeIndex(index.name).map((repair) => semicolon(repair.sql)),
+      ),
       ...schema.indexes.map((index) => semicolon(index.sql)),
     ].join("\n\n"),
     [

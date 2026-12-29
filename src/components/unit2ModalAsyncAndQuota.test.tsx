@@ -22,6 +22,7 @@ const { authMock } = vi.hoisted(() => ({
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => authMock }));
 
 type TurnstileParams = {
+  sitekey?: string;
   callback?: (token: string) => void;
   "expired-callback"?: () => void;
 };
@@ -73,6 +74,23 @@ function getSubmitButton(): HTMLButtonElement {
 // was occasionally exhausted before React committed a single mocked update.
 const WAIT = { timeout: 5000 };
 
+/**
+ * Wait for the Turnstile widget rendered with the *configured* site key.
+ *
+ * AuthModal renders immediately with the local fallback key, then re-renders
+ * the widget once `/api/auth/turnstile-config` resolves with `test-site-key`.
+ * The widget's effect marks the previous render's callback `isMounted = false`,
+ * so invoking the stale callback silently dropped the token and the later
+ * submit failed validation instead of calling adminLogin. Waiting for the
+ * configured key makes the callback under test the live one.
+ */
+async function waitForConfiguredTurnstile(): Promise<void> {
+  await waitFor(() => {
+    const latest = turnstileMock.params[turnstileMock.params.length - 1];
+    expect(latest?.sitekey).toBe("test-site-key");
+  }, WAIT);
+}
+
 beforeEach(() => {
   authMock.login.mockReset();
   authMock.adminLogin.mockReset();
@@ -83,25 +101,47 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(window, "turnstile");
   localStorage.clear();
 });
 
+/**
+ * Expire the running lockout without depending on real elapsed time.
+ *
+ * The lockout countdown derives the remaining seconds from `Date.now()` and
+ * re-checks synchronously when `visibilitychange` fires, so pinning the clock
+ * to a fixed base and then jumping past the deadline expires the lockout in
+ * the same tick. A real 3-second wait raced the parallel test runner: when the
+ * event loop stalled past the deadline the first interval tick already saw 0
+ * and the lockout banner never painted.
+ */
+function jumpPastLockout(nowMock: { mockReturnValue: (value: number) => unknown }, baseNow: number, seconds: number): void {
+  nowMock.mockReturnValue(baseNow + (seconds + 1) * 1000);
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
 describe("C1: admin lockout discards the solved Turnstile token", () => {
   it("requires a fresh token after the lockout expires", async () => {
-    // A 3s lockout leaves enough headroom for the first assertion under a
-    // loaded parallel test runner while still expiring inside the test.
+    // A long lockout cannot expire on its own while the assertion runs; the
+    // test expires it explicitly through jumpPastLockout instead of racing a
+    // real-time window.
+    const LOCKOUT_SECONDS = 30;
+    const baseNow = Date.now();
+    const nowMock = vi.spyOn(Date, "now").mockReturnValue(baseNow);
     authMock.adminLogin.mockResolvedValue({
       ok: false,
       locked: true,
-      remainingSeconds: 3,
+      remainingSeconds: LOCKOUT_SECONDS,
       remainingAttempts: 0,
     });
     const onClose = vi.fn();
     render(<AuthModal isOpen onClose={onClose} />);
 
-    await waitFor(() => expect(turnstileMock.params.length).toBeGreaterThan(0), WAIT);
+    await waitForConfiguredTurnstile();
     fireEvent.change(screen.getByLabelText(/管理者パスワード/), { target: { value: "secret" } });
     fireEvent.change(document.getElementById("auth-modal-secret-code-input") as HTMLInputElement, {
       target: { value: "code" },
@@ -123,9 +163,8 @@ describe("C1: admin lockout discards the solved Turnstile token", () => {
     expect(document.querySelector(".turnstile-wrapper")).toBeNull();
 
     // The widget remounts after expiry, but the old token must not come back.
-    await waitFor(() => expect(document.querySelector(".turnstile-wrapper")).not.toBeNull(), {
-      timeout: 5000,
-    });
+    jumpPastLockout(nowMock, baseNow, LOCKOUT_SECONDS);
+    await waitFor(() => expect(document.querySelector(".turnstile-wrapper")).not.toBeNull(), WAIT);
     expect(getSubmitButton().disabled).toBe(true);
     expect(authMock.adminLogin).toHaveBeenCalledTimes(1);
 
@@ -212,10 +251,13 @@ describe("C5: the stock limit applies only to general users", () => {
 
 describe("AuthModal lockout & reset isolation", () => {
   it("preserves general-user login errors when a background admin lockout countdown expires", async () => {
+    const LOCKOUT_SECONDS = 30;
+    const baseNow = Date.now();
+    const nowMock = vi.spyOn(Date, "now").mockReturnValue(baseNow);
     authMock.adminLogin.mockResolvedValue({
       ok: false,
       locked: true,
-      remainingSeconds: 3,
+      remainingSeconds: LOCKOUT_SECONDS,
       remainingAttempts: 0,
     });
     authMock.login.mockResolvedValue({
@@ -225,7 +267,7 @@ describe("AuthModal lockout & reset isolation", () => {
 
     render(<AuthModal isOpen onClose={vi.fn()} />);
 
-    await waitFor(() => expect(turnstileMock.params.length).toBeGreaterThan(0), WAIT);
+    await waitForConfiguredTurnstile();
     fireEvent.change(screen.getByLabelText(/管理者パスワード/), { target: { value: "secret" } });
     fireEvent.change(document.getElementById("auth-modal-secret-code-input") as HTMLInputElement, {
       target: { value: "code" },
@@ -248,9 +290,18 @@ describe("AuthModal lockout & reset isolation", () => {
       WAIT,
     );
 
-    // Wait past the 3s lockout expiry so it fires; the user-mode error must stay visible.
-    await new Promise((r) => setTimeout(r, 3250));
+    // Expire the background admin lockout while the general-user error is shown.
+    jumpPastLockout(nowMock, baseNow, LOCKOUT_SECONDS);
     expect(screen.getByRole("alert").textContent).toContain("ユーザーパスワードが誤っています");
+
+    // The lockout really expired: the admin form is unlocked and the widget is back.
+    // (Switching modes clears the error, so this check comes after the assertion above.)
+    fireEvent.click(screen.getByRole("button", { name: "管理者ログイン" }));
+    await waitFor(
+      () => expect(screen.queryByText("管理者ログインのセキュリティロック発動中")).toBeNull(),
+      WAIT,
+    );
+    expect(document.querySelector(".turnstile-wrapper")).not.toBeNull();
   });
 
   it("clears transient password input and error state when closed externally via isOpen=false", async () => {
@@ -268,5 +319,53 @@ describe("AuthModal lockout & reset isolation", () => {
 
     expect((screen.getByLabelText(/アクセスパスワード/) as HTMLInputElement).value).toBe("");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("mode selector stays locked while a submission is in flight", () => {
+  it("disables both mode buttons until a pending admin login settles", async () => {
+    let resolveAdminLogin: (value: { ok: boolean; error?: string }) => void = () => {};
+    authMock.adminLogin.mockImplementation(
+      () =>
+        new Promise<{ ok: boolean; error?: string }>((resolve) => {
+          resolveAdminLogin = resolve;
+        }),
+    );
+
+    render(<AuthModal isOpen onClose={vi.fn()} />);
+    await waitForConfiguredTurnstile();
+    fireEvent.change(screen.getByLabelText(/管理者パスワード/), { target: { value: "secret" } });
+    fireEvent.change(document.getElementById("auth-modal-secret-code-input") as HTMLInputElement, {
+      target: { value: "code" },
+    });
+    act(() => {
+      turnstileMock.params[turnstileMock.params.length - 1].callback?.("tok");
+    });
+    fireEvent.submit(document.getElementById("auth-modal-form") as HTMLFormElement);
+
+    const adminModeButton = document.getElementById("auth-modal-mode-admin") as HTMLButtonElement;
+    const userModeButton = document.getElementById("auth-modal-mode-user") as HTMLButtonElement;
+    await waitFor(() => expect(authMock.adminLogin).toHaveBeenCalledTimes(1), WAIT);
+    expect(adminModeButton.disabled).toBe(true);
+    expect(userModeButton.disabled).toBe(true);
+
+    // A click on the other mode must not switch the form while the request is pending.
+    fireEvent.click(userModeButton);
+    expect(userModeButton.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByLabelText(/管理者パスワード/)).toBeTruthy();
+
+    await act(async () => {
+      resolveAdminLogin({ ok: false, error: "管理者認証に失敗しました" });
+    });
+    await waitFor(
+      () => expect(screen.getByRole("alert").textContent).toContain("管理者認証に失敗しました"),
+      WAIT,
+    );
+    expect(adminModeButton.disabled).toBe(false);
+    expect(userModeButton.disabled).toBe(false);
+
+    fireEvent.click(userModeButton);
+    expect(userModeButton.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByLabelText(/アクセスパスワード/)).toBeTruthy();
   });
 });

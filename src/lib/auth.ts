@@ -7,6 +7,7 @@ import {
   readJsonBody,
   releaseResponse,
 } from "./apiContract";
+import { logWarn } from "./logger";
 
 const AUTH_STORAGE_KEY = "custom_stock_index_auth";
 
@@ -258,7 +259,7 @@ export function storeAuth(session: AuthSession): void {
     } catch (err) {
       // Keep the login usable for this tab, but make sure an older tab-local
       // entry cannot shadow the newer in-memory session on the next read.
-      console.warn(
+      logWarn(
         "sessionStorage rejected the auth session; keeping it in memory only (a reload requires a new login):",
         err,
       );
@@ -565,7 +566,7 @@ export async function getTurnstileConfig(hostnameOverride?: string): Promise<{
         : fallbackSiteKey;
     return { siteKey, lockout: sanitizeAdminLockout(data.lockout), ...unavailable(siteKey) };
   } catch (e) {
-    console.warn("Failed to fetch Turnstile config:", e);
+    logWarn("Failed to fetch Turnstile config:", e);
     return { siteKey: fallbackSiteKey, ...unavailable(fallbackSiteKey) };
   }
 }

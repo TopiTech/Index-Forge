@@ -10,8 +10,12 @@ dist/
 # Wrangler writes per-environment secret files (.dev.vars.local,
 # .dev.vars.production, ...). None of them may be committed.
 .dev.vars.*
+# Template files carry placeholders only and are safe to commit.
+!.dev.vars.example
+!.dev.vars.example.*
 .env
 .env.*
+!.env.example
 
 # Logs
 logs

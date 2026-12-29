@@ -59,4 +59,23 @@ describe("downloadFile utility", () => {
     removeSpy.mockRestore();
     clickSpy.mockRestore();
   });
+
+  it("detaches the anchor and still revokes the object URL when click throws", () => {
+    const appendSpy = vi.spyOn(document.body, "appendChild");
+    const removeSpy = vi.spyOn(document.body, "removeChild");
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {
+      throw new Error("click blocked");
+    });
+
+    expect(() => downloadBlob(new Blob(["x"]), "blocked.csv")).toThrow("click blocked");
+    const appendedEl = appendSpy.mock.calls[0][0] as HTMLAnchorElement;
+    expect(removeSpy).toHaveBeenCalledWith(appendedEl);
+    expect(urlApi.revokeObjectURL).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(urlApi.revokeObjectURL).toHaveBeenCalledWith("blob:mock-uuid-url");
+
+    appendSpy.mockRestore();
+    removeSpy.mockRestore();
+    clickSpy.mockRestore();
+  });
 });

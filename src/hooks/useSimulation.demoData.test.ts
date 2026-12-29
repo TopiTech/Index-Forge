@@ -106,4 +106,29 @@ describe("useSimulation demo-data fallback contract", () => {
     expect(result.current.error).toContain("デモデータ");
     expect(result.current.loading).toBe(false);
   });
+
+  it("reports a malformed 200 calculate payload (JSON array) as the fallback reason", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes("/api/calculate") && init?.method === "POST") {
+          return new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify({ ok: true, results: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }),
+    );
+
+    const { result } = renderHook(() => useSimulation(BASKET, 1000));
+
+    await waitFor(() => expect(result.current.usingDemoData).toBe(true), { timeout: 5000 });
+    expect(result.current.error).toContain("指数の計算に失敗しました (HTTP 200)");
+    expect(result.current.loading).toBe(false);
+  });
 });

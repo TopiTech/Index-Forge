@@ -44,6 +44,17 @@ CREATE TABLE IF NOT EXISTS basket_items (
     UNIQUE(index_id, ticker)
 );
 
+-- Logical constituents are unique case-insensitively. The table's
+-- UNIQUE(index_id, ticker) compares bytes, so legacy rows could carry tickers
+-- that differed only by case; the API then served duplicate tickers that the
+-- save/calculate contract rejects. This expression index makes the invariant a
+-- storage guarantee. Because a pre-existing case-variant duplicate would fail
+-- index creation, the idempotent repairs in LEGACY_DATA_REPAIRS run right
+-- before this index in every migration path (apply-migrations.mjs, the
+-- generated Worker provisioning steps and schema.migration.sql).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_basket_items_index_ticker_upper
+    ON basket_items(index_id, UPPER(ticker));
+
 CREATE TABLE IF NOT EXISTS stock_series (
     ticker TEXT PRIMARY KEY,
     prices TEXT NOT NULL,

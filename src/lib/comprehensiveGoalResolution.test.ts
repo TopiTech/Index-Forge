@@ -165,7 +165,7 @@ function createTestEnv() {
       }
       return { success: true };
     }
-    if (query.includes("INSERT OR REPLACE INTO basket_items")) {
+    if (query.includes("INSERT INTO basket_items")) {
       const indexId = params[0] as string;
       const ticker = params[1] as string;
       const name = params[2] as string;

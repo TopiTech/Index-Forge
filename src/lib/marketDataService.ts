@@ -1602,7 +1602,12 @@ export function getStockFundamentals(ticker: string): StockQuoteFundamentals {
             : uStock?.sector || "株式";
   const isUS = detectStockCurrency(normTicker) !== "JPY";
 
-  const anchor = KNOWN_STOCK_ANCHORS[normTicker];
+  // Own-property lookup: an unguarded index also walks Object.prototype, so a
+  // ticker matching a member name would resolve to a function and make
+  // basePrice undefined instead of the documented fallback.
+  const anchor = Object.hasOwn(KNOWN_STOCK_ANCHORS, normTicker)
+    ? KNOWN_STOCK_ANCHORS[normTicker]
+    : undefined;
 
   // フォールバック基準価格
   const basePrice = overviewAsset

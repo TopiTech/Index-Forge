@@ -62,6 +62,7 @@ describe("apply-migrations script", () => {
           "indices",
         ]),
         indexes: new Set([
+          "idx_basket_items_index_ticker_upper",
           "idx_rate_limits_window_start",
           "idx_sync_quota_day",
           "idx_indices_creator_id",
@@ -111,6 +112,7 @@ describe("apply-migrations script", () => {
           "indices",
         ]),
         indexes: new Set([
+          "idx_basket_items_index_ticker_upper",
           "idx_rate_limits_window_start",
           "idx_sync_quota_day",
           "idx_indices_creator_id",
@@ -153,6 +155,114 @@ describe("apply-migrations script", () => {
         (s: MigrationStep): s is TableMigrationStep => s.type === "table",
       );
       expect(tableSteps.length).toBeGreaterThan(0);
+    });
+
+    it("queues legacy data repairs immediately before the unique index they guard", () => {
+      const probe = {
+        tables: new Set([
+          "access_passwords",
+          "admin_login_attempts",
+          "admin_sessions",
+          "benchmark_cache",
+          "basket_items",
+          "rate_limits",
+          "sync_logs",
+          "snapshot_cache",
+          "stock_prices",
+          "stock_series",
+          "sync_quota",
+          "indices",
+        ]),
+        // Existing schema minus the case-insensitive constituent unique index.
+        indexes: new Set([
+          "idx_rate_limits_window_start",
+          "idx_sync_quota_day",
+          "idx_indices_creator_id",
+          "idx_admin_sessions_account_id",
+          "idx_admin_sessions_expires_at",
+          "idx_admin_login_attempts_purge",
+          "idx_access_passwords_created_at",
+        ]),
+        columns: new Map([
+          ["access_passwords", new Set(["max_indices", "secret_code_hash", "id", "password_hash"])],
+          [
+            "indices",
+            new Set([
+              "id",
+              "name",
+              "owner_token_hash",
+              "owner_token_issued_at",
+              "created_at",
+              "creator_id",
+              "sort_order",
+            ]),
+          ],
+        ]),
+      };
+
+      const pending = computePendingMigrations(probe);
+      const relevant = pending.filter(
+        (step: MigrationStep) =>
+          step.type === "repair" ||
+          (step.type === "index" && step.name === "idx_basket_items_index_ticker_upper"),
+      );
+      expect(relevant.map((step: MigrationStep) => step.type)).toEqual(["repair", "repair", "index"]);
+      for (const step of relevant) {
+        if (step.type === "repair") {
+          expect(step.beforeIndex).toBe("idx_basket_items_index_ticker_upper");
+        }
+      }
+      // Repair statements must be idempotent single SQL statements.
+      expect(relevant[0].sql).toContain("DELETE FROM basket_items");
+      expect(relevant[1].sql).toContain("UPDATE basket_items SET ticker = UPPER(ticker)");
+    });
+
+    it("skips legacy data repairs once the guarded unique index exists", () => {
+      const probe = {
+        tables: new Set([
+          "access_passwords",
+          "admin_login_attempts",
+          "admin_sessions",
+          "benchmark_cache",
+          "basket_items",
+          "rate_limits",
+          "sync_logs",
+          "snapshot_cache",
+          "stock_prices",
+          "stock_series",
+          "sync_quota",
+          "indices",
+        ]),
+        indexes: new Set([
+          "idx_basket_items_index_ticker_upper",
+          "idx_rate_limits_window_start",
+          "idx_sync_quota_day",
+          "idx_indices_creator_id",
+          "idx_admin_sessions_account_id",
+          "idx_admin_sessions_expires_at",
+          "idx_admin_login_attempts_purge",
+          "idx_access_passwords_created_at",
+        ]),
+        columns: new Map([
+          ["access_passwords", new Set(["max_indices", "secret_code_hash", "id", "password_hash"])],
+          [
+            "indices",
+            new Set([
+              "id",
+              "name",
+              "owner_token_hash",
+              "owner_token_issued_at",
+              "created_at",
+              "creator_id",
+              "sort_order",
+            ]),
+          ],
+        ]),
+      };
+
+      const pending = computePendingMigrations(probe);
+      expect(pending.filter((step: MigrationStep) => step.type === "repair")).toEqual([]);
+      expect(pending).toEqual([]);
     });
 
     it("detects missing indexes", () => {

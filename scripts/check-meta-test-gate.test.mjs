@@ -18,6 +18,7 @@ import {
   collectSourceTextVars,
   findSourcePins,
   isTestFileName,
+  listTestFiles,
   propagateDerivedVars,
 } from "./check-meta-test-gate.mjs";
 
@@ -249,6 +250,26 @@ describe("meta-test gate: registry enforcement", () => {
       expect(String(failed.stderr)).toContain("meta-test gate: FAIL");
       expect(String(failed.stderr)).toContain("source-pin-registry.json");
     });
+  });
+});
+
+describe("meta-test gate: ignored tooling directories", () => {
+  it("does not scan hidden agent/tool workspace dirs for source pins", () => {
+    withTree(
+      {
+        ".agent/scratch.test.ts": PIN_FILE["src/a.test.ts"],
+        ".pi/goals/draft.test.ts": PIN_FILE["src/a.test.ts"],
+        ".commandcode/taste/note.test.ts": PIN_FILE["src/a.test.ts"],
+        "src/a.test.ts": PIN_FILE["src/a.test.ts"],
+      },
+      (root) => {
+        const files = listTestFiles(root).map((abs) => join(abs).split(/[\\/]/).pop());
+        expect(files).toEqual(["a.test.ts"]);
+        const { ok, inventory } = checkRepo(root, {});
+        expect(ok).toBe(false);
+        expect(inventory.map((entry) => entry.file)).toEqual(["src/a.test.ts"]);
+      },
+    );
   });
 });
 

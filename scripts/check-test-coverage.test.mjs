@@ -173,6 +173,22 @@ describe("runCheck gate", () => {
   });
 });
 
+describe("ignored tooling directories", () => {
+  it("skips hidden agent/tool workspace dirs so scratch test-shaped files cannot fail the gate", () => {
+    const root = makeTree([
+      ".agent/scratch.test.ts",
+      ".agents/skills/example.test.mjs",
+      ".pi/goals/draft.test.mjs",
+      ".commandcode/taste/note.test.js",
+      ".mimo/a.test.ts",
+      ".codewhale/b.test.ts",
+      "src/lib/real.test.ts",
+    ]);
+    const files = collectTestFiles(root);
+    expect(files).toEqual(["src/lib/real.test.ts"]);
+  });
+});
+
 describe("regression: registry and standard flow stay wired", () => {
   it("keeps the runner registry identical to vitest's include in vite.config.ts", () => {
     // registry が vitest より広い claims をすると fail-open (orphan を見逃す)。

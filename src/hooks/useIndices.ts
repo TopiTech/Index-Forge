@@ -17,6 +17,7 @@ import {
   REQUEST_TIMEOUT_MESSAGE,
   fetchWithNetworkMark,
   isFetchTimeoutError,
+  isRecord,
   isValidTicker,
   readJsonBody,
   readResponseErrorMessage,
@@ -348,8 +349,10 @@ export function useIndices() {
       }
 
       if (!res.ok) {
-        releaseResponse(res);
-        throw new Error("指数一覧の取得に失敗しました");
+        // The Worker answers failures as `{ error }` (rate limit, D1 outage,
+        // ...); surface that message and fall back to the generic text only
+        // when the body is not the contract's error envelope.
+        throw new Error(await readResponseErrorMessage(res, "指数一覧の取得に失敗しました"));
       }
 
       // HTTP 200 でも JSON でない本文(プロキシのHTMLエラー画面や204の空
@@ -357,16 +360,27 @@ export function useIndices() {
       // キャッシュ/デフォルトへのフォールバックはそのまま機能する。
       const data = await readJsonBody<unknown>(res);
       if (data === null) throw new Error("指数一覧の応答を解析できませんでした");
+      // JSON ではあるが配列ではない本文 (例: `{}`) や、要素がどこにも
+      // 解釈できない非空配列は「サーバーは指数ゼロ件」ではない。空配列だけが
+      // 正当な「ゼロ件」であり、それ以外の不正な本文でローカルキャッシュを
+      // 消して組み込み一覧に置き換えると、ユーザーの指数が黙って消える。
+      if (!Array.isArray(data)) {
+        throw new Error("指数一覧の応答を解析できませんでした");
+      }
+      const parsedIndices = sanitizeIndexList(data);
+      if (parsedIndices === null && data.length > 0) {
+        throw new Error("指数一覧の応答を解析できませんでした");
+      }
       // The ETag and the body form one conditional-request pair: writing the
       // ETag before the body was validated (or by a superseded request) left
       // the stored ETag paired with a different body, so the next request
       // answered 304 and the UI silently kept the stale list.
       if (!isCurrentRequest()) {
-        return sanitizeIndexList(data) ?? cachedIndices ?? indicesRef.current ?? DEFAULT_INDICES;
+        return parsedIndices ?? cachedIndices ?? indicesRef.current ?? DEFAULT_INDICES;
       }
 
       const newEtag = res.headers.get("etag");
-      const indices = sanitizeIndexList(data);
+      const indices = parsedIndices;
 
       if (indices) {
         try {
@@ -530,12 +544,16 @@ export function useIndices() {
         if (!res.ok) {
           throw new Error(await readResponseErrorMessage(res, "指数の保存に失敗しました"));
         }
-        const data = await readJsonBody<{
-          id?: unknown;
-          ownerToken?: unknown;
-          ownerTokenIssuedAt?: unknown;
-        }>(res);
-        const savedId = (typeof data?.id === "string" && data.id.trim()) || newIndex.id;
+        const parsedBody: unknown = await readJsonBody(res);
+        if (!isRecord(parsedBody)) {
+          // 200 でも契約の JSON オブジェクトでない本文 (プロキシや SPA
+          // フォールバックが返す HTML 200 など) は保存の確認にならない。
+          // 書き込めたと誤認してオーナートークンを永続化したり成功表示
+          // しない。
+          throw new Error("指数の保存の応答を解析できませんでした");
+        }
+        const data = parsedBody;
+        const savedId = (typeof data.id === "string" && data.id.trim()) || newIndex.id;
         // resolvePersistedOwnerToken accepts only the server echo and the
         // stored value — the caller-supplied `token` cannot flow into
         // storage, so an admin editing another user's index (or a legacy

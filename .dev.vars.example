@@ -1,0 +1,15 @@
+# Copy to `.dev.vars` (git-ignored) for `npm run dev:worker` / Wrangler local development.
+# Put real values only in the local `.dev.vars` file or Worker Secrets — never commit them.
+#
+# Optional: admin login password (whitespace-only values are treated as unset).
+ADMIN_PASSWORD=
+# Optional: second-factor secret code for admin login.
+ADMIN_SECRET_CODE=
+# Cloudflare Turnstile keys (the public site key and the server-side secret key).
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+# Comma-separated http(s) origins allowed to call the API cross-origin.
+# Wildcards are not supported; invalid entries are ignored and logged.
+ALLOWED_ORIGINS=https://your-frontend.example.com
+# The D1 database and static-assets bindings are declared in wrangler.jsonc,
+# not in this file.

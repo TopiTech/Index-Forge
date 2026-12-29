@@ -54,4 +54,38 @@ describe("createTreemapLayout", () => {
     const layout = createTreemapLayout(items);
     expect(layout).toHaveLength(50);
   });
+
+  it("falls back to an equal split when finite values overflow the sum to Infinity", () => {
+    const layout = createTreemapLayout([
+      { key: "a", value: Number.MAX_VALUE },
+      { key: "b", value: Number.MAX_VALUE },
+    ]);
+    expect(layout).toHaveLength(2);
+    const areas = layout.map((tile) => tile.width * tile.height);
+    for (const area of areas) expect(area).toBeGreaterThan(0);
+    expect(areas[0] + areas[1]).toBeCloseTo(1, 4);
+    expect(areas[0]).toBeCloseTo(areas[1], 4);
+  });
+
+  it("treats NaN/Infinity/-Infinity values as zero without producing NaN coordinates", () => {
+    const layout = createTreemapLayout([
+      { key: "nan", value: Number.NaN },
+      { key: "pos", value: Number.POSITIVE_INFINITY },
+      { key: "neg", value: Number.NEGATIVE_INFINITY },
+      { key: "ok", value: 10 },
+    ]);
+    expect(layout).toHaveLength(4);
+    for (const tile of layout) {
+      expect(Number.isFinite(tile.x)).toBe(true);
+      expect(Number.isFinite(tile.y)).toBe(true);
+      expect(Number.isFinite(tile.width)).toBe(true);
+      expect(Number.isFinite(tile.height)).toBe(true);
+    }
+  });
+
+  it("lays out a very large row without overflowing the Math.max argument stack", () => {
+    const items = Array.from({ length: 3000 }, (_, i) => ({ key: `k${i}`, value: i + 1 }));
+    expect(() => createTreemapLayout(items)).not.toThrow();
+    expect(createTreemapLayout(items)).toHaveLength(3000);
+  });
 });

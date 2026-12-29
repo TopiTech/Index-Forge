@@ -25,9 +25,10 @@ import {
   DEFAULT_REQUEST_TIMEOUT_MS,
   fetchWithNetworkMark,
   isRecord,
+  parseCalculateResponse,
   readJsonBody,
   releaseResponse,
-  sanitizeStockUniverse,
+  sanitizePriceSeries,
 } from "../lib/apiContract";
 import { normalizeTicker } from "../lib/yahooSymbol";
 
@@ -603,13 +604,17 @@ export function StockTechnicalChart({
               { signal: controller.signal, timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS },
             );
             if (snapRes.ok) {
-              const snapData = (await readJsonBody(snapRes)) as {
-                series?: RawChartPoint[];
-              } | null;
+              // Parse the body through the shared contract instead of
+              // asserting its shape: the snapshot series is untrusted JSON,
+              // and a point with an impossible date or a non-positive close
+              // must be dropped before it reaches the chart like every other
+              // price series on this boundary.
+              const snapData: unknown = await readJsonBody(snapRes);
+              const snapSeries = isRecord(snapData) ? sanitizePriceSeries(snapData.series) : [];
               // DATA-27: a short but real series is still real data and must
               // be rendered as-is instead of being replaced by a synthetic one.
-              if (snapData && Array.isArray(snapData.series) && snapData.series.length >= 1) {
-                rawSeries = snapData.series;
+              if (snapSeries.length >= 1) {
+                rawSeries = snapSeries;
               }
             } else {
               releaseResponse(snapRes);
@@ -673,9 +678,7 @@ export function StockTechnicalChart({
             // entry: one malformed row used to throw and discard a perfectly
             // valid series returned alongside it.
             const calcData: unknown = await readJsonBody(calcRes);
-            const calcUniverse = sanitizeStockUniverse(
-              isRecord(calcData) ? calcData.stockUniverse : undefined,
-            );
+            const calcUniverse = parseCalculateResponse(calcData)?.stockUniverse ?? [];
             const requestedTicker = normalizeTicker(tickerToFetch);
             const found = calcUniverse.find((s) => s.ticker === requestedTicker);
             rawSeries = found?.series;

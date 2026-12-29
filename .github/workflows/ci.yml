@@ -24,7 +24,9 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # Single source of truth for the toolchain version (also declared as
+          # package.json engines); avoids CI drifting away from local dev.
+          node-version-file: ".nvmrc"
           cache: npm
 
       - name: Install Dependencies

@@ -13,7 +13,14 @@ export function toSafeDownloadFileName(raw: unknown, fallback = "download"): str
   // `undefined` mean "no name" (the fallback), while other scalars are
   // stringified so a numeric title still produces a usable file name instead
   // of silently becoming the fallback.
-  const text = typeof raw === "string" ? raw : raw == null ? "" : String(raw);
+  let text: string;
+  try {
+    text = typeof raw === "string" ? raw : raw == null ? "" : String(raw);
+  } catch {
+    // Objects without a usable primitive conversion (e.g. Object.create(null)
+    // or a throwing toString) name nothing.
+    return fallback;
+  }
   const characters = Array.from(text, (character) => {
     const code = character.codePointAt(0) ?? 0;
     // C0/C1 control characters and DEL are unusable in file names.
@@ -68,7 +75,13 @@ export function toSafeDownloadFileName(raw: unknown, fallback = "download"): str
  */
 export function toFiniteNumberOr(raw: unknown, fallback: number): number {
   if (raw === null || raw === undefined) return fallback;
-  const trimmed = String(raw).trim();
+  let text: string;
+  try {
+    text = typeof raw === "string" ? raw : String(raw);
+  } catch {
+    return fallback;
+  }
+  const trimmed = text.trim();
   if (trimmed === "") return fallback;
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) ? parsed : fallback;

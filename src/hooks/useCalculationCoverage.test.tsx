@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import { useCalculation } from "./useCalculation";
+import { clearClientCalcCache, useCalculation } from "./useCalculation";
 import { expectConnectionHint, renderWithFailingFetch } from "../test-helpers/networkFailure";
 import type { CustomIndex } from "../data/indices";
 
@@ -95,5 +95,34 @@ describe("useCalculation coverage disclosure (H-4)", () => {
     await act(async () => {
       cleanup();
     });
+  });
+
+  it("reports a malformed 200 calculate payload (array / empty object) as an error", async () => {
+    clearClientCalcCache();
+    window.localStorage.setItem(
+      SYNC_CACHE_KEY,
+      JSON.stringify({ "7203": Date.now(), "6758": Date.now() }),
+    );
+
+    for (const malformed of [[], {}, "ok"]) {
+      const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith("/api/calculate") && init?.method === "POST") {
+          return new Response(JSON.stringify(malformed), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }
+        return new Response(null, { status: 500 });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { result, unmount } = renderHook(() => useCalculation(INDEX, true));
+      await waitFor(() =>
+        expect(result.current.error).toBe("サーバーから無効な応答が返されました"),
+      );
+      expect(result.current.customSeries).toEqual([]);
+      expect(result.current.stockUniverse).toEqual([]);
+      unmount();
+    }
   });
 });

@@ -71,7 +71,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["**/*.test.{ts,tsx}"],
+    files: ["**/*.test.{ts,tsx,mjs,js}"],
     languageOptions: {
       globals: {
         ...globals.vitest,

@@ -238,4 +238,42 @@ describe("Portfolio CSV import feedback", () => {
     // write path and this spy records it.
     expect(deserializeSpy).not.toHaveBeenCalled();
   });
+
+  it("rejects a file over the 5 MB cap before reading and aborts the read in flight", async () => {
+    vi.stubGlobal("FileReader", ControlledFileReader);
+    renderPage();
+
+    const inFlightCsv = [HEADER, "1111,競合A,10,1000,2026-01-01,in-flight"].join("\n");
+    uploadCsv(inFlightCsv);
+    const [inFlight] = ControlledFileReader.instances;
+    expect(inFlight).toBeDefined();
+
+    const huge = csvFile("x");
+    Object.defineProperty(huge, "size", { value: 5 * 1024 * 1024 + 1 });
+    uploadFile(huge);
+
+    // The oversized selection is rejected before any FileReader is created,
+    // and the read it superseded is cancelled so its late result is ignored.
+    expect(ControlledFileReader.instances).toHaveLength(1);
+    expect(inFlight.aborted).toBe(true);
+    deserializeSpy.mockClear();
+    inFlight.finish(inFlightCsv);
+    expect(deserializeSpy).not.toHaveBeenCalled();
+    expect(await screen.findByText(/CSVファイルが大きすぎます（最大5MBまで）/)).toBeTruthy();
+    expect(screen.queryByText(/インポートしました/)).toBeNull();
+  });
+
+  it("still accepts a file exactly at the 5 MB boundary", async () => {
+    vi.stubGlobal("FileReader", ControlledFileReader);
+    renderPage();
+
+    const csv = [HEADER, "7203,トヨタ自動車,100,2500,2026-01-01,boundary"].join("\n");
+    const boundary = csvFile(csv);
+    Object.defineProperty(boundary, "size", { value: 5 * 1024 * 1024 });
+    uploadFile(boundary);
+
+    expect(ControlledFileReader.instances).toHaveLength(1);
+    ControlledFileReader.instances[0].finish(csv);
+    expect(await screen.findByText(/1件の保有銘柄をCSVからインポートしました/)).toBeTruthy();
+  });
 });

@@ -545,6 +545,33 @@ export function sanitizeStockUniverse(value: unknown): StockSeries[] {
   return universe;
 }
 
+/** The validated payload of `POST /api/calculate` the hooks consume. */
+export interface CalculateResponse {
+  series: PricePoint[];
+  stockUniverse: StockSeries[];
+}
+
+/**
+ * Validate a `/api/calculate` response body before a client consumes it.
+ *
+ * HTTP 200 does not make the body the contract's object: proxies and SPA
+ * fallbacks answer 200 with HTML (already mapped to null by `readJsonBody`),
+ * but a JSON array or primitive is still valid JSON. Every caller reads
+ * `series` / `stockUniverse` off the parsed value; without this guard an array
+ * body silently produced an empty series/universe that the dashboard rendered
+ * as "no data" and the preview replaced with demo values without a reason.
+ * A body that is not a record carrying at least one of the two response keys
+ * is not a calculate response and yields null so the caller reports it.
+ */
+export function parseCalculateResponse(value: unknown): CalculateResponse | null {
+  if (!isRecord(value)) return null;
+  if (!("series" in value) && !("stockUniverse" in value)) return null;
+  return {
+    series: sanitizeIndexSeries(value.series),
+    stockUniverse: sanitizeStockUniverse(value.stockUniverse),
+  };
+}
+
 /**
  * Extract the displayable `error` message from an already-parsed body.
  *

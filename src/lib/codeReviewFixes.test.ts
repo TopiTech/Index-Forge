@@ -198,4 +198,11 @@ describe("isPriceCacheFresh with trading-hours cache", () => {
     expect(isPriceCacheFresh(Number.NaN, nowAt)).toBe(false);
     expect(isPriceCacheFresh(0, nowAt)).toBe(false);
   });
+
+  it("fails closed when timestamps are outside the representable Date range", () => {
+    // Both values are finite and equal, but multiplying seconds by 1000 yields
+    // an Invalid Date; the cache must not be treated as fresh.
+    expect(isPriceCacheFresh(1e300, 1e300)).toBe(false);
+    expect(isPriceCacheFresh(9e15, 9e15)).toBe(false);
+  });
 });

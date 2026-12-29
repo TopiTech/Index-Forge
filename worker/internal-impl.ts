@@ -31,11 +31,14 @@ import {
 } from "../src/lib/marketDataService";
 import {
   JST_OFFSET_MS,
+  MAX_CACHE_CLOCK_SKEW_SECONDS,
   getMarketAwareCacheDuration as getMarketAwareCacheDurationShared,
   isPriceCacheFresh as isPriceCacheFreshShared,
   jstDateString,
 } from "../src/lib/marketCache";
 import { safeRandomId } from "../src/lib/randomId";
+import { logError, logInfo, logWarn, registerEnvLogSecrets } from "../src/lib/logger";
+import { logEnvConfigWarningsOnce, parseAllowedOrigins } from "../src/lib/envConfig";
 import { normalizeTicker, toYahooSymbol } from "../src/lib/yahooSymbol";
 import {
   LEGACY_REPAIRED_WEIGHT,
@@ -490,15 +493,22 @@ export function prepareBasketItemWrites(
     (D1_MAX_BOUND_PARAMETERS - (needsGuard ? 2 : 0)) / BASKET_ITEM_BINDINGS,
   );
 
+  // Upsert on the table UNIQUE(index_id, ticker) instead of INSERT OR REPLACE:
+  // REPLACE deletes and re-inserts the row, burning AUTOINCREMENT ids on
+  // every save and transiently removing the row identity. The conflict target
+  // keeps the row in place and updates only the mutable columns (the same
+  // reason seed.sql uses ON CONFLICT DO UPDATE).
+  const upsertTail =
+    "ON CONFLICT(index_id, ticker) DO UPDATE SET name = excluded.name, weight = excluded.weight, theme = excluded.theme";
   const prepareSingleWrite = (item: BasketItemInput): D1PreparedStatement => {
     if (!needsGuard) {
       return env.DB.prepare(
-        "INSERT OR REPLACE INTO basket_items (index_id, ticker, name, weight, theme) VALUES (?, ?, ?, ?, ?)",
+        `INSERT INTO basket_items (index_id, ticker, name, weight, theme) VALUES (?, ?, ?, ?, ?) ${upsertTail}`,
       ).bind(indexId, item.ticker, item.name, item.weight, item.theme);
     }
 
     return env.DB.prepare(
-      "INSERT OR REPLACE INTO basket_items (index_id, ticker, name, weight, theme) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM indices WHERE id = ? AND creator_id = ?)",
+      `INSERT INTO basket_items (index_id, ticker, name, weight, theme) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM indices WHERE id = ? AND creator_id = ?) ${upsertTail}`,
     ).bind(indexId, item.ticker, item.name, item.weight, item.theme, indexId, creatorId);
   };
 
@@ -521,7 +531,7 @@ export function prepareBasketItemWrites(
     if (!needsGuard) {
       statements.push(
         env.DB.prepare(
-          `INSERT OR REPLACE INTO basket_items (index_id, ticker, name, weight, theme) VALUES ${placeholders}`,
+          `INSERT INTO basket_items (index_id, ticker, name, weight, theme) VALUES ${placeholders} ${upsertTail}`,
         ).bind(...params),
       );
       continue;
@@ -530,9 +540,9 @@ export function prepareBasketItemWrites(
     statements.push(
       env.DB.prepare(
         `WITH incoming(index_id, ticker, name, weight, theme) AS (VALUES ${placeholders})
-         INSERT OR REPLACE INTO basket_items (index_id, ticker, name, weight, theme)
+         INSERT INTO basket_items (index_id, ticker, name, weight, theme)
          SELECT index_id, ticker, name, weight, theme FROM incoming
-         WHERE EXISTS (SELECT 1 FROM indices WHERE id = ? AND creator_id = ?)`,
+         WHERE EXISTS (SELECT 1 FROM indices WHERE id = ? AND creator_id = ?) ${upsertTail}`,
       ).bind(...params, indexId, creatorId),
     );
   }
@@ -809,7 +819,7 @@ async function loadStockSeriesByTicker(
     // Comparing against the stored series is an optimisation only: when the
     // rows cannot be read the sync simply writes the freshly fetched series.
     if (!isMissingTableError(err, "stock_series")) {
-      console.warn("sync-prices: failed to read the stored stock_series:", err);
+      logWarn("sync-prices: failed to read the stored stock_series:", err);
     }
   }
   return seriesByTicker;
@@ -1087,7 +1097,7 @@ async function probeSchemaObjects(env: Env): Promise<SchemaProbe | null> {
     // A failed probe is not fatal: the DDL below is idempotent, so falling
     // back to "apply everything" is safe. It stays retryable because the
     // ensured flag is only set for steps that actually succeeded.
-    console.warn("ensurePasswordTable: schema probe failed, applying idempotent DDL:", err);
+    logWarn("ensurePasswordTable: schema probe failed, applying idempotent DDL:", err);
     return null;
   }
 }
@@ -1119,7 +1129,7 @@ async function backfillOwnerTokenIssuedAt(env: Env, probe: SchemaProbe | null): 
   } catch (err) {
     // A failed backfill leaves the rows grandfathered (still usable), so it
     // must not block the rest of the provisioning.
-    console.warn("ensurePasswordTable: owner_token_issued_at backfill failed:", err);
+    logWarn("ensurePasswordTable: owner_token_issued_at backfill failed:", err);
   }
 }
 
@@ -1162,14 +1172,14 @@ export function ensurePasswordTable(env: Env): Promise<void> {
         if (isAlreadyExistsError(err)) continue;
         if (step.column && isMissingTableError(err, step.column.table)) continue;
         allRequiredStepsApplied = false;
-        console.error("ensurePasswordTable: failed to provision schema object:", err);
+        logError("ensurePasswordTable: failed to provision schema object:", err);
       }
     }
 
     await backfillOwnerTokenIssuedAt(env, probe);
   } catch (err) {
     allRequiredStepsApplied = false;
-    console.error("ensurePasswordTable: unexpected error during schema provisioning:", err);
+    logError("ensurePasswordTable: unexpected error during schema provisioning:", err);
   }
 
   if (allRequiredStepsApplied) {
@@ -1310,7 +1320,7 @@ export async function verifyTurnstileToken(
       error: "Turnstile認証に失敗しました。もう一度お試しください",
     };
   } catch (err) {
-    console.error("Turnstile verification network error:", err);
+    logError("Turnstile verification network error:", err);
     if (allowTestKeys && isTestSecret) {
       return { success: true };
     }
@@ -1358,7 +1368,7 @@ export async function verifyAdminSecretCodeDetailed(
     // exist and simply be unreadable right now, in which case accepting the
     // development code would bypass the customized second factor.
     if (!isMissingColumnError(err, "secret_code_hash") && !isMissingTableError(err, "access_passwords")) {
-      console.error("Failed to query secret_code_hash from D1:", err);
+      logError("Failed to query secret_code_hash from D1:", err);
       return { valid: false, unavailable: true };
     }
   }
@@ -1445,7 +1455,7 @@ export async function checkAdminLoginLockout(
     // unknown, and admitting the login would disable the only brute-force
     // protection on the admin second factor. The endpoint reports a lockout
     // (429) and the operator sees the error in the logs.
-    console.error("Failed to check admin login lockout:", err);
+    logError("Failed to check admin login lockout:", err);
     return {
       locked: true,
       remainingSeconds: ADMIN_LOGIN_LOCKOUT_SECONDS,
@@ -1533,7 +1543,7 @@ export async function recordAdminLoginFailure(
     // be reported as a normal wrong-password (which would let an attacker
     // exhaust guesses while the counter stays at zero). The endpoint answers
     // 503 for `unavailable` attempts.
-    console.error("Failed to record admin login failure:", err);
+    logError("Failed to record admin login failure:", err);
     return {
       locked: true,
       remainingSeconds: ADMIN_LOGIN_LOCKOUT_SECONDS,
@@ -1541,6 +1551,95 @@ export async function recordAdminLoginFailure(
       failedCount: ADMIN_LOGIN_MAX_ATTEMPTS,
       unavailable: true,
     };
+  }
+}
+
+/**
+ * D1-backed evaluation-slot budget for `/api/auth/admin-login`.
+ *
+ * The lockout counter (`admin_login_attempts`) is written only *after* a guess
+ * has been verified. Every request checks the lockout with a read first, so a
+ * parallel burst of requests all observed "not locked" and had every guess
+ * evaluated: the advertised cap of `ADMIN_LOGIN_MAX_ATTEMPTS` limited how many
+ * failures were *recorded*, not how many candidate secret codes / passwords
+ * were *tried*. This slot budget is charged atomically (the same UPSERT
+ * discipline as the rate limiter) before any credential is compared, so a
+ * burst evaluates at most `ADMIN_LOGIN_MAX_ATTEMPTS` guesses per lockout
+ * window, across isolates.
+ *
+ * The window length matches `ADMIN_LOGIN_LOCKOUT_SECONDS` so the slot budget
+ * and the failure counter expire together. Non-guess outcomes (infrastructure
+ * failures, the password limiter refusing an attempt) give the slot back, and
+ * a successful login clears the budget together with the failure counter.
+ */
+export const ADMIN_LOGIN_SLOT_ENDPOINT = "admin-login-slot";
+
+export interface AdminLoginSlotReservation {
+  /** True when this request may evaluate one guess. */
+  allowed: boolean;
+  /** True when the slot budget could not be charged (D1 failure) — callers 503. */
+  unavailable?: boolean;
+}
+
+/**
+ * Atomically charge one credential-evaluation slot for `ip`.
+ *
+ * Fails closed: if the budget cannot be charged, admitting the request would
+ * leave parallel guessing unbounded, so callers answer 503 instead of guessing.
+ */
+export async function reserveAdminLoginAttemptSlot(
+  env: Env,
+  ip: string,
+): Promise<AdminLoginSlotReservation> {
+  const now = Math.floor(Date.now() / 1000);
+  const windowStart = now - ADMIN_LOGIN_LOCKOUT_SECONDS;
+  try {
+    const result = await env.DB.prepare(
+      "INSERT INTO rate_limits (ip, endpoint, request_count, window_start) VALUES (?, ?, 1, ?) ON CONFLICT(ip, endpoint) DO UPDATE SET request_count = CASE WHEN rate_limits.window_start <= ? THEN 1 ELSE rate_limits.request_count + 1 END, window_start = CASE WHEN rate_limits.window_start <= ? THEN excluded.window_start ELSE rate_limits.window_start END WHERE rate_limits.window_start <= ? OR rate_limits.request_count < ?",
+    )
+      .bind(
+        ip,
+        ADMIN_LOGIN_SLOT_ENDPOINT,
+        now,
+        windowStart,
+        windowStart,
+        windowStart,
+        ADMIN_LOGIN_MAX_ATTEMPTS,
+      )
+      .run();
+    const changes = (result as { meta?: { changes?: number } }).meta?.changes;
+    // D1 always reports meta.changes; lightweight test adapters may omit it
+    // and are treated as an admitted slot (same convention as checkRateLimit).
+    return { allowed: changes === undefined || changes === 1 };
+  } catch (err) {
+    console.error("Failed to reserve admin login evaluation slot:", err);
+    return { allowed: false, unavailable: true };
+  }
+}
+
+/** Give back one slot charged by `reserveAdminLoginAttemptSlot` for a non-guess outcome. */
+export async function releaseAdminLoginAttemptSlot(env: Env, ip: string): Promise<void> {
+  try {
+    await env.DB.prepare(
+      "UPDATE rate_limits SET request_count = CASE WHEN request_count > 1 THEN request_count - 1 ELSE 0 END WHERE ip = ? AND endpoint = ?",
+    )
+      .bind(ip, ADMIN_LOGIN_SLOT_ENDPOINT)
+      .run();
+  } catch (err) {
+    // The slot expires with its window; failing to release it early only
+    // removes one cheap retry from the budget.
+    console.warn("Failed to release admin login evaluation slot:", err);
+  }
+}
+
+/** Clear the evaluation-slot budget after a successful login. */
+export async function clearAdminLoginAttemptSlots(env: Env, ip: string): Promise<void> {
+  try {
+    await env.DB.prepare("DELETE FROM rate_limits WHERE ip = ? AND endpoint = ?")
+      .bind(ip, ADMIN_LOGIN_SLOT_ENDPOINT)
+      .run();
+  } catch (err) {
+    console.warn("Failed to clear admin login evaluation slots:", err);
   }
 }
 
@@ -1554,7 +1653,7 @@ export async function resetAdminLoginAttempts(env: Env, ip: string): Promise<voi
       .bind(ip)
       .run();
   } catch (err) {
-    console.error("Failed to reset admin login attempts:", err);
+    logError("Failed to reset admin login attempts:", err);
   }
 }
 
@@ -1617,7 +1716,7 @@ export async function purgeExpiredSecurityRows(
         // A missing optional table (legacy database) is expected; anything else
         // is worth a log line but must not fail the request that triggered it.
         if (!isMissingTableError(err, job.table)) {
-          console.warn(`purgeExpiredSecurityRows: failed to purge ${job.table}:`, err);
+          logWarn(`purgeExpiredSecurityRows: failed to purge ${job.table}:`, err);
         }
       }
     }),
@@ -1693,11 +1792,11 @@ export async function upgradeLegacyPasswordHash(
     // operators watch the migration progress in Worker logs; once no more
     // "upgraded legacy password hash" lines appear, every active account has
     // been migrated to PBKDF2 and the legacy verification path is dormant.
-    console.info(`Upgraded legacy password hash to PBKDF2 for account: ${id}`);
+    logInfo(`Upgraded legacy password hash to PBKDF2 for account: ${id}`);
   } catch (err) {
     // A successful login must not fail just because a best-effort migration
     // could not be persisted. The next login can retry the upgrade.
-    console.error("Failed to upgrade legacy password hash:", err);
+    logError("Failed to upgrade legacy password hash:", err);
   }
 }
 
@@ -1788,7 +1887,7 @@ export async function findPasswordCollision(
       const r = row as { id: string; name: string; role?: "admin" | "user"; password_hash: string };
       if (!r.password_hash) continue;
       if (verified >= MAX_PASSWORD_COLLISION_VERIFICATIONS) {
-        console.warn(
+        logWarn(
           `findPasswordCollision: verification cap (${MAX_PASSWORD_COLLISION_VERIFICATIONS}) reached; ` +
             "remaining rows were not checked for password collisions",
         );
@@ -1808,7 +1907,7 @@ export async function findPasswordCollision(
       }
     }
   } catch (err) {
-    console.error("findPasswordCollision DB error:", err);
+    logError("findPasswordCollision DB error:", err);
     return { hasCollision: false, unavailable: true };
   }
 
@@ -2073,7 +2172,7 @@ export async function authenticatePassword(
   } catch (err) {
     // Neither accepted nor rejected: an unreadable credential store is a 503,
     // never "wrong password" (W-01).
-    console.error("Auth DB error:", err);
+    logError("Auth DB error:", err);
     return {
       authenticated: false,
       error: AUTH_SERVICE_UNAVAILABLE_MESSAGE,
@@ -2136,7 +2235,7 @@ export async function createAdminSession(
   } catch (err) {
     // Never report a successful 2FA login without a usable session: the caller
     // would render the admin surface and every request would 403.
-    console.error(`Failed to create admin session for ${accountId} from ${ip}:`, err);
+    logError(`Failed to create admin session for ${accountId} from ${ip}:`, err);
     throw err;
   }
   return token;
@@ -2243,7 +2342,7 @@ export async function authenticateAdminSession(
     // The session lookup could not be evaluated, so this is neither an invalid
     // credential nor a permission failure: the request boundary must answer
     // 503, not "管理者権限が必要です" (B1).
-    console.error("Failed to validate admin session:", err);
+    logError("Failed to validate admin session:", err);
     return {
       authenticated: false,
       error: AUTH_SERVICE_UNAVAILABLE_MESSAGE,
@@ -2261,7 +2360,7 @@ export async function revokeAdminSession(env: Env, token: string): Promise<void>
     await env.DB.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").bind(tokenHash).run();
   } catch (err) {
     if (!isMissingTableError(err, "admin_sessions")) {
-      console.error("Failed to revoke admin session:", err);
+      logError("Failed to revoke admin session:", err);
     }
   }
 }
@@ -2274,7 +2373,7 @@ export async function revokeAdminSessionsForAccount(env: Env, accountId: string)
     if (isMissingTableError(err, "admin_sessions")) return;
     // A revocation failure is a security failure: callers must not answer 200
     // as if the account's sessions were gone.
-    console.error("Failed to revoke admin sessions for account:", err);
+    logError("Failed to revoke admin sessions for account:", err);
     throw err;
   }
 }
@@ -2285,7 +2384,7 @@ export async function revokeAllAdminSessions(env: Env): Promise<void> {
     await env.DB.prepare("DELETE FROM admin_sessions").run();
   } catch (err) {
     if (isMissingTableError(err, "admin_sessions")) return;
-    console.error("Failed to revoke all admin sessions:", err);
+    logError("Failed to revoke all admin sessions:", err);
     throw err;
   }
 }
@@ -2787,33 +2886,50 @@ export async function fetchYahooFinance(symbol: string, range = "1y"): Promise<P
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
   } catch (err) {
-    console.error(`Error fetching ${symbol}:`, err);
+    logError(`Error fetching ${symbol}:`, err);
     return [];
   }
 }
 
+/** Clamp a caller-supplied fraction-digit count to what toLocaleString accepts. */
+function normalizeFractionDigits(decimals: number, fallback = 2): number {
+  if (!Number.isFinite(decimals)) return fallback;
+  return Math.min(20, Math.max(0, Math.trunc(decimals)));
+}
+
+/** Zero rendered with the same precision as a real value (sign-free). */
+function formatZeroWithDigits(digits: number): string {
+  return (0).toFixed(digits);
+}
+
 export function formatTickerPrice(price: number, decimals: number = 2): string {
+  const digits = normalizeFractionDigits(decimals);
   if (!Number.isFinite(price) || price < 0) {
-    return decimals === 4 ? "0.0000" : "0.00";
+    return formatZeroWithDigits(digits);
   }
-  return price.toLocaleString("en-US", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
+  const normalizedPrice = Object.is(price, -0) ? 0 : price;
+  return normalizedPrice.toLocaleString("en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   });
 }
 
 export function formatTickerChange(change: number, decimals: number = 2): string {
-  const threshold = decimals === 4 ? 0.00005 : 0.005;
+  const digits = normalizeFractionDigits(decimals);
+  // Half of the smallest displayed unit: values that would round to zero are
+  // shown without a sign, and a precision other than 2/4 uses the same rule
+  // instead of silently falling back to the 2-decimal threshold.
+  const threshold = 0.5 / Math.pow(10, digits);
   if (!Number.isFinite(change) || Math.abs(change) < threshold || Object.is(change, -0)) {
-    return decimals === 4 ? "0.0000" : "0.00";
+    return formatZeroWithDigits(digits);
   }
   const formatted = Math.abs(change).toLocaleString("en-US", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   });
   if (change > 0) return `+${formatted}`;
   if (change < 0) return `-${formatted}`;
-  return decimals === 4 ? "0.0000" : "0.00";
+  return formatZeroWithDigits(digits);
 }
 
 export function formatTickerChangePercent(pct: number): string {
@@ -2916,7 +3032,7 @@ export async function fetchYahooQuote(symbol: string): Promise<YahooQuoteSummary
       changePercent,
     };
   } catch (err) {
-    console.error(`fetchYahooQuote error for ${symbol}:`, err);
+    logError(`fetchYahooQuote error for ${symbol}:`, err);
     return null;
   }
 }
@@ -2987,11 +3103,27 @@ export let cachedYahooCrumb: string | null = null;
 export let cachedYahooCookie: string | null = null;
 export let yahooCrumbExpiresAt = 0;
 
+/**
+ * Single-flight state for the crumb exchange.
+ *
+ * The crumb is an isolate-wide credential, so two concurrent requests that
+ * both miss the cache used to run the whole fc.yahoo.com -> getcrumb exchange
+ * (two or three upstream fetches each) in parallel and race to store it. One
+ * exchange now serves every caller waiting at the same time.
+ */
+type YahooCrumbResult = { crumb: string; cookie: string } | null;
+let inflightYahooCrumb: Promise<YahooCrumbResult> | null = null;
+let yahooCrumbGeneration = 0;
+
 export function resetYahooCrumbCache(): void {
   cachedYahooCrumb = null;
   cachedYahooCookie = null;
   yahooCrumbExpiresAt = 0;
   yahooCrumbNegativeCacheUntil = 0;
+  // Detach any exchange that started before this reset: its result must not
+  // repopulate the cache after an explicit invalidation (e.g. HTTP 401).
+  yahooCrumbGeneration += 1;
+  inflightYahooCrumb = null;
 }
 
 /**
@@ -3006,11 +3138,12 @@ export function budgetedTimeoutMs(maxMs: number, deadlineMs?: number): number {
   return Math.max(0, Math.min(maxMs, deadlineMs - Date.now()));
 }
 
-export async function getYahooCrumb(
+async function exchangeYahooCrumb(
   forceRefresh = false,
   deadlineMs?: number,
 ): Promise<{ crumb: string; cookie: string } | null> {
   const now = Date.now();
+  const generation = yahooCrumbGeneration;
   if (deadlineMs !== undefined && now >= deadlineMs) return null;
   if (!forceRefresh && now < yahooCrumbNegativeCacheUntil) {
     return null;
@@ -3090,18 +3223,73 @@ export async function getYahooCrumb(
 
     const tokenCandidate = crumbText.split("\n").pop()?.trim() || crumbText;
     if (tokenCandidate && !tokenCandidate.includes("<") && /^[A-Za-z0-9_.~-]{5,50}$/.test(tokenCandidate)) {
-      cachedYahooCrumb = tokenCandidate;
-      cachedYahooCookie = cookie;
-      yahooCrumbExpiresAt = Date.now() + 1000 * 60 * 60; // 1 hour
-      yahooCrumbNegativeCacheUntil = 0;
+      if (generation === yahooCrumbGeneration) {
+        cachedYahooCrumb = tokenCandidate;
+        cachedYahooCookie = cookie;
+        yahooCrumbExpiresAt = Date.now() + 1000 * 60 * 60; // 1 hour
+        yahooCrumbNegativeCacheUntil = 0;
+      }
       return { crumb: tokenCandidate, cookie };
     }
   } catch {
     // fallback
   }
-  yahooCrumbNegativeCacheUntil = Date.now() + YAHOO_CRUMB_NEGATIVE_CACHE_MS;
+  if (generation === yahooCrumbGeneration) {
+    yahooCrumbNegativeCacheUntil = Date.now() + YAHOO_CRUMB_NEGATIVE_CACHE_MS;
+  }
   return null;
 }
+
+/**
+ * Wait for the shared crumb exchange without ever exceeding the caller's own
+ * deadline. The timer is always cleared so a resolved exchange does not leave
+ * a pending timer (and its closure) behind.
+ */
+async function waitForYahooCrumbWithinDeadline(
+  pending: Promise<YahooCrumbResult>,
+  deadlineMs?: number,
+): Promise<YahooCrumbResult> {
+  if (deadlineMs === undefined || !Number.isFinite(deadlineMs)) return pending;
+  const remainingMs = deadlineMs - Date.now();
+  if (remainingMs <= 0) return null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    return await Promise.race([
+      pending,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), remainingMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
+
+export async function getYahooCrumb(
+  forceRefresh = false,
+  deadlineMs?: number,
+): Promise<YahooCrumbResult> {
+  const now = Date.now();
+  if (deadlineMs !== undefined && now >= deadlineMs) return null;
+  if (!forceRefresh && now < yahooCrumbNegativeCacheUntil) {
+    return null;
+  }
+  if (!forceRefresh && cachedYahooCrumb && cachedYahooCookie && now < yahooCrumbExpiresAt) {
+    return { crumb: cachedYahooCrumb, cookie: cachedYahooCookie };
+  }
+  let pending = inflightYahooCrumb;
+  if (!pending) {
+    const started: Promise<YahooCrumbResult> = exchangeYahooCrumb(forceRefresh, deadlineMs)
+      .catch(() => null)
+      .finally(() => {
+        if (inflightYahooCrumb === started) inflightYahooCrumb = null;
+      });
+    inflightYahooCrumb = started;
+    pending = started;
+  }
+  return waitForYahooCrumbWithinDeadline(pending, deadlineMs);
+}
+
 
 export const US_CIK_LOOKUP: Record<string, string> = {
   NVDA: "0001045810",
@@ -3133,7 +3321,10 @@ export async function fetchSecEdgarFinancials(
   const timeoutMs = budgetedTimeoutMs(5000, deadlineMs);
   if (timeoutMs <= 0) return [];
   const norm = normalizeTicker(ticker);
-  const cik = US_CIK_LOOKUP[norm];
+  // Own-property lookup: an unguarded index also walks Object.prototype, so a
+  // key matching a member name would be interpolated into the SEC URL as a
+  // function source instead of a CIK.
+  const cik = Object.hasOwn(US_CIK_LOOKUP, norm) ? US_CIK_LOOKUP[norm] : "";
   if (!cik) return [];
 
   try {
@@ -4474,8 +4665,11 @@ export async function fetchLiveStockFundamentals(
     try {
       const dbRow = await env.DB.prepare("SELECT prices FROM stock_series WHERE ticker = ?").bind(normTicker).first<{ prices?: string }>();
       if (dbRow?.prices) {
-        const parsedPrices = JSON.parse(dbRow.prices) as Array<{ date: string; close: number }>;
-        if (Array.isArray(parsedPrices) && parsedPrices.length >= 2) {
+        // Storage is untrusted (legacy rows can be unsorted or hold an
+        // invalid tail): sanitize so the latest valid closes are used in date
+        // order and the sparkline never carries NaN/non-positive values.
+        const parsedPrices = sanitizePriceSeries(JSON.parse(dbRow.prices));
+        if (parsedPrices.length >= 2) {
           const lastPt = parsedPrices[parsedPrices.length - 1];
           const prevPt = parsedPrices[parsedPrices.length - 2];
           if (
@@ -5815,7 +6009,7 @@ export async function fetchLiveMarketCalendarAsync(
       }
     }
   } catch (err) {
-    console.warn("fetchLiveMarketCalendarAsync: Live quote fetch failed, using fallback:", err);
+    logWarn("fetchLiveMarketCalendarAsync: Live quote fetch failed, using fallback:", err);
   }
 
   // 実データ決算イベントをフォールバック決算リストと統合
@@ -5871,19 +6065,11 @@ export function isAllowedOrigin(origin: string, env?: Env): boolean {
       return true;
     }
     if (env?.ALLOWED_ORIGINS) {
-      const allowed = env.ALLOWED_ORIGINS.split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (
-        allowed.some((allowedOrigin) => {
-          if (allowedOrigin === origin || allowedOrigin === url.origin) return true;
-          try {
-            return new URL(allowedOrigin).origin === url.origin;
-          } catch {
-            return false;
-          }
-        })
-      ) {
+      // Normalisation/validation of the comma-separated list lives in
+      // src/lib/envConfig (dedupe, canonical origins, invalid entries reported)
+      // so the allow-list has one parser and cannot disagree with its warnings.
+      const { origins } = parseAllowedOrigins(env.ALLOWED_ORIGINS);
+      if (origins.includes(url.origin)) {
         return true;
       }
     }
@@ -6348,7 +6534,7 @@ export async function checkRateLimit(
     if (!isTestRuntime() || isMockedRandom) {
       if (Math.random() < 0.01) {
         const purgePromise = purgeExpiredSecurityRows(env, now).catch((err) => {
-          console.error("checkRateLimit purgeExpiredSecurityRows failed:", err);
+          logError("checkRateLimit purgeExpiredSecurityRows failed:", err);
         });
         if (ctx && typeof ctx.waitUntil === "function") {
           ctx.waitUntil(purgePromise);
@@ -6382,7 +6568,7 @@ export async function checkRateLimit(
     return changes === undefined || changes === 1;
   } catch (err) {
     if (failClosed) {
-      console.error(`Rate limit check failed for ${endpoint}:`, err);
+      logError(`Rate limit check failed for ${endpoint}:`, err);
       return false;
     }
     // Non-authenticated public endpoints remain available if the optional
@@ -6395,6 +6581,8 @@ export default {
   async fetch(request: Request, env: Env, ctx?: WorkerExecutionContext): Promise<Response> {
     try {
       requestEnvScope.set(request, env);
+      registerEnvLogSecrets(env);
+      logEnvConfigWarningsOnce(env);
       if (request.method === "OPTIONS")
         return json({ ok: true }, 200, request, { "access-control-max-age": "86400" }, env);
 
@@ -6446,7 +6634,7 @@ export default {
             request,
           );
         } catch (err) {
-          console.error("Turnstile config endpoint error:", err);
+          logError("Turnstile config endpoint error:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -6524,6 +6712,30 @@ export default {
             );
           }
 
+          // Reserve one credential-evaluation slot before any secret is
+          // compared. Failures are only counted after verification, so without
+          // this an atomic burst of parallel requests all passed the lockout
+          // pre-check and had every guess evaluated; the slot budget bounds the
+          // evaluations themselves (see reserveAdminLoginAttemptSlot).
+          const slot = await reserveAdminLoginAttemptSlot(env, ip);
+          if (!slot.allowed) {
+            if (slot.unavailable) {
+              return json({ ok: false, error: AUTH_SERVICE_UNAVAILABLE_MESSAGE }, 503, request);
+            }
+            const minutes = Math.ceil(ADMIN_LOGIN_LOCKOUT_SECONDS / 60);
+            return json(
+              {
+                ok: false,
+                locked: true,
+                remainingSeconds: ADMIN_LOGIN_LOCKOUT_SECONDS,
+                remainingAttempts: 0,
+                error: adminLoginLockoutMessage(minutes),
+              },
+              429,
+              request,
+            );
+          }
+
           // 2. 秘密の暗号検証
           const secretCodeCheck = await verifyAdminSecretCodeDetailed(
             env,
@@ -6533,6 +6745,7 @@ export default {
           if (secretCodeCheck.unavailable) {
             // Infrastructure failure, not a guess: it must not spend lockout
             // budget and must not be reported as a wrong secret code (W-01).
+            await releaseAdminLoginAttemptSlot(env, ip);
             return json(
               {
                 ok: false,
@@ -6584,7 +6797,9 @@ export default {
           const auth = await authenticatePassword(request, env, password, "auth-login", ctx);
           if (auth.rateLimited) {
             // A refused attempt is not a credential guess: do not count it
-            // towards the lockout counter, and tell the caller to wait.
+            // towards the lockout counter or the evaluation budget, and tell
+            // the caller to wait.
+            await releaseAdminLoginAttemptSlot(env, ip);
             return json(
               { ok: false, error: auth.error || RATE_LIMIT_ERROR_MESSAGE },
               429,
@@ -6593,6 +6808,7 @@ export default {
           }
           if (auth.unavailable) {
             // W-01: an outage must not spend lockout budget.
+            await releaseAdminLoginAttemptSlot(env, ip);
             return json(
               { ok: false, error: auth.error || AUTH_SERVICE_UNAVAILABLE_MESSAGE },
               503,
@@ -6641,6 +6857,7 @@ export default {
           // 以降の管理APIは x-admin-session を要求するため、この応答で発行しないと
           // 「2要素認証は通ったのに管理操作が全て403」という状態になる。
           await resetAdminLoginAttempts(env, ip);
+          await clearAdminLoginAttemptSlots(env, ip);
           let adminToken: string;
           try {
             adminToken = await createAdminSession(env, auth.id || "admin-master", ip);
@@ -6672,7 +6889,7 @@ export default {
             request,
           );
         } catch (err) {
-          console.error("Admin login endpoint error:", err);
+          logError("Admin login endpoint error:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -6732,7 +6949,7 @@ export default {
             request,
           );
         } catch (err) {
-          console.error("Authentication endpoint error:", err);
+          logError("Authentication endpoint error:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -6758,7 +6975,7 @@ export default {
           // Logging out must always look successful to the client: a stale
           // session row is harmless (it expires) and leaking the difference
           // would tell a caller whether a guessed token existed.
-          console.error("Logout endpoint error:", err);
+          logError("Logout endpoint error:", err);
           return json({ ok: true }, 200, request);
         }
       }
@@ -6801,7 +7018,7 @@ export default {
           }
           return json(results || [], 200, request);
         } catch (err) {
-          console.error("Failed to fetch passwords:", err);
+          logError("Failed to fetch passwords:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -6915,7 +7132,7 @@ export default {
             request,
           );
         } catch (err) {
-          console.error("Failed to create password:", err);
+          logError("Failed to create password:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -7170,14 +7387,14 @@ export default {
             try {
               await revokeAdminSessionsForAccount(env, id);
             } catch (revokeErr) {
-              console.error("Failed to revoke sessions after password update:", revokeErr);
+              logError("Failed to revoke sessions after password update:", revokeErr);
               return json({ error: AUTH_SERVICE_UNAVAILABLE_MESSAGE }, 503, request);
             }
           }
 
           return json({ ok: true }, 200, request);
         } catch (err) {
-          console.error("Failed to update password:", err);
+          logError("Failed to update password:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -7233,7 +7450,7 @@ export default {
           clearAuthCache();
           return json({ ok: true }, 200, request);
         } catch (err) {
-          console.error("Failed to delete password:", err);
+          logError("Failed to delete password:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -7333,7 +7550,7 @@ export default {
             request,
           );
         } catch (err) {
-          console.error("Failed to update admin password:", err);
+          logError("Failed to update admin password:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -7447,7 +7664,7 @@ export default {
             request,
           );
         } catch (err) {
-          console.error("Failed to update admin secret code:", err);
+          logError("Failed to update admin secret code:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -7498,7 +7715,7 @@ export default {
             }
             passwordsProbeOk = true;
           } catch (err) {
-            console.error("system-stats: access_passwords aggregate failed:", err);
+            logError("system-stats: access_passwords aggregate failed:", err);
           }
 
           let indicesCount = 0;
@@ -7510,7 +7727,7 @@ export default {
             totalConstituents = bktRes?.count ?? 0;
             indicesProbeOk = true;
           } catch (err) {
-            console.error("system-stats: index counts failed:", err);
+            logError("system-stats: index counts failed:", err);
           }
 
           let rateLimitEntries = 0;
@@ -7519,7 +7736,7 @@ export default {
             rateLimitEntries = rlRes?.count ?? 0;
             rateLimitsProbeOk = true;
           } catch (err) {
-            console.error("system-stats: rate_limits count failed:", err);
+            logError("system-stats: rate_limits count failed:", err);
           }
 
           const allProbesOk = passwordsProbeOk && indicesProbeOk && rateLimitsProbeOk;
@@ -7563,7 +7780,7 @@ export default {
             "cache-control": "no-store, private",
           });
         } catch (err) {
-          console.error("Failed to fetch system stats:", err);
+          logError("Failed to fetch system stats:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -7726,7 +7943,7 @@ export default {
           }
 
           const existingTicker = ((existingStocks as { ticker?: unknown }[]) || []).find(
-            (s) => typeof s.ticker === "string" && s.ticker.trim().toUpperCase() === ticker,
+            (s) => typeof s.ticker === "string" && normalizeTicker(s.ticker) === ticker,
           )?.ticker;
           const isAlreadyPresent = typeof existingTicker === "string";
           const currentCount = existingStocks?.length ?? 0;
@@ -7791,7 +8008,7 @@ export default {
                   insertionLimit = Math.min(insertionLimit, creatorMaxStocks);
                 }
               } catch (quotaLookupErr) {
-                console.error("Failed to check index creator stock quota:", quotaLookupErr);
+                logError("Failed to check index creator stock quota:", quotaLookupErr);
                 return json(
                   { error: CREATOR_STOCK_LIMIT_UNKNOWN_MESSAGE },
                   503,
@@ -7814,17 +8031,22 @@ export default {
             }
           }
 
+          // Row-preserving upsert on UNIQUE(index_id, ticker): INSERT OR REPLACE
+          // would delete and re-insert the row (new AUTOINCREMENT id) even when
+          // the constituent is simply being renamed or reweighted.
           const saveStockStmt = env.DB.prepare(
-            "INSERT OR REPLACE INTO basket_items (index_id, ticker, name, weight, theme) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO basket_items (index_id, ticker, name, weight, theme) VALUES (?, ?, ?, ?, ?) ON CONFLICT(index_id, ticker) DO UPDATE SET name = excluded.name, weight = excluded.weight, theme = excluded.theme",
           ).bind(cleanIndexId, ticker, name, weight, theme);
-          if (typeof existingTicker === "string" && existingTicker.trim() !== ticker) {
-            // Normalize legacy lower-case tickers before writing. SQLite's
-            // UNIQUE constraint is case-sensitive, so a plain INSERT OR
-            // REPLACE would otherwise create a duplicate logical constituent.
+          if (typeof existingTicker === "string" && existingTicker !== ticker) {
+            // The matched constituent is stored under a legacy spelling
+            // (lower-case or full-width). Delete every case-variant and the
+            // exact matched row (SQLite UPPER() does not fold full-width
+            // characters) before inserting the canonical ticker, or the
+            // batch would leave a duplicate logical constituent behind.
             await env.DB.batch([
               env.DB.prepare(
-                "DELETE FROM basket_items WHERE index_id = ? AND UPPER(ticker) = ?",
-              ).bind(cleanIndexId, ticker),
+                "DELETE FROM basket_items WHERE index_id = ? AND (UPPER(ticker) = ? OR ticker = ?)",
+              ).bind(cleanIndexId, ticker, existingTicker),
               saveStockStmt,
             ]);
           } else if (!isAlreadyPresent) {
@@ -7835,13 +8057,14 @@ export default {
             // An exact ticker match remains writable at the limit, making two
             // concurrent edits of the same constituent idempotent.
             const insertResult = await env.DB.prepare(
-              `INSERT OR REPLACE INTO basket_items (index_id, ticker, name, weight, theme)
+              `INSERT INTO basket_items (index_id, ticker, name, weight, theme)
                SELECT ?, ?, ?, ?, ?
                WHERE EXISTS (SELECT 1 FROM basket_items WHERE index_id = ? AND ticker = ?)
                   OR (
                     NOT EXISTS (SELECT 1 FROM basket_items WHERE index_id = ? AND UPPER(ticker) = ?)
                     AND (SELECT COUNT(*) FROM basket_items WHERE index_id = ?) < ?
-                  )`,
+                  )
+               ON CONFLICT(index_id, ticker) DO UPDATE SET name = excluded.name, weight = excluded.weight, theme = excluded.theme`,
             )
               .bind(
                 cleanIndexId,
@@ -7876,7 +8099,7 @@ export default {
           clearMemoryCache("calc:");
           return json({ ok: true, message: "銘柄を追加・更新しました", ticker }, 200, request);
         } catch (err) {
-          console.error("Failed to add stock:", err);
+          logError("Failed to add stock:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -8036,7 +8259,7 @@ export default {
           clearMemoryCache("calc:");
           return json({ ok: true, message: "銘柄を削除しました", ticker }, 200, request);
         } catch (err) {
-          console.error("Failed to delete stock:", err);
+          logError("Failed to delete stock:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -8127,7 +8350,18 @@ export default {
               ? getMarketAwareCacheDuration(new Date(cacheRow.cached_at * 1000))
               : SNAPSHOT_CACHE_TTL;
 
-          if (cacheRow && !forceRefresh && now - cacheRow.cached_at < snapshotTtl) {
+          // A corrupted/far-future cached_at made now - cached_at negative and
+          // served the row as fresh until the clock caught up. Only tolerate a
+          // small clock skew, the same bound the client price cache uses.
+          const snapshotAgeSeconds = cacheRow ? now - cacheRow.cached_at : Number.NaN;
+          const snapshotCacheFresh =
+            cacheRow !== undefined &&
+            !forceRefresh &&
+            Number.isFinite(snapshotAgeSeconds) &&
+            snapshotAgeSeconds >= -MAX_CACHE_CLOCK_SKEW_SECONDS &&
+            snapshotAgeSeconds < snapshotTtl;
+
+          if (snapshotCacheFresh && cacheRow) {
             try {
               const parsedData = parseSnapshotResponseData(
                 JSON.parse(cacheRow.data),
@@ -8165,7 +8399,7 @@ export default {
             // If fresh fetch fails but stale cache exists, fallback to stale cache
             if (cacheRow) {
               try {
-                console.warn(
+                logWarn(
                   `Using stale snapshot cache for ${symbol} due to Yahoo Finance failure`,
                 );
                 const staleData = parseSnapshotResponseData(
@@ -8251,12 +8485,12 @@ export default {
                     .bind(JSON.stringify(responseData), now)
                     .run();
                 } catch (createErr) {
-                  console.error("Failed to auto-create snapshot_cache table:", createErr);
+                  logError("Failed to auto-create snapshot_cache table:", createErr);
                 }
               } else {
                 // Fresh Yahoo data remains useful even if the optional cache
                 // write is unavailable (for example during a D1 incident).
-                console.error("Failed to persist snapshot cache:", cacheErr);
+                logError("Failed to persist snapshot cache:", cacheErr);
               }
             }
           } else {
@@ -8276,10 +8510,10 @@ export default {
                     .bind(symbol, JSON.stringify(responseData), now)
                     .run();
                 } catch (createErr) {
-                  console.error("Failed to auto-create benchmark_cache table:", createErr);
+                  logError("Failed to auto-create benchmark_cache table:", createErr);
                 }
               } else {
-                console.error("Failed to persist benchmark cache:", cacheErr);
+                logError("Failed to persist benchmark cache:", cacheErr);
               }
             }
           }
@@ -8301,7 +8535,7 @@ export default {
             "cache-control": `public, max-age=60, s-maxage=${freshSMaxAge}, stale-while-revalidate=300, stale-if-error=86400`,
           });
         } catch (err) {
-          console.error("API Error [snapshot]:", err);
+          logError("API Error [snapshot]:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -8390,7 +8624,7 @@ export default {
             "cache-control": cacheControl,
           });
         } catch (err) {
-          console.error("API Error [ticker-prices]:", err);
+          logError("API Error [ticker-prices]:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -8459,7 +8693,7 @@ export default {
             "cache-control": cacheControl,
           });
         } catch (err) {
-          console.error("API Error [market-overview]:", err);
+          logError("API Error [market-overview]:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -8536,7 +8770,7 @@ export default {
             "cache-control": cacheControl,
           });
         } catch (err) {
-          console.error("API Error [stock-fundamentals]:", err);
+          logError("API Error [stock-fundamentals]:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -8605,7 +8839,7 @@ export default {
             "cache-control": cacheControl,
           });
         } catch (err) {
-          console.error("API Error [stocks-screener]:", err);
+          logError("API Error [stocks-screener]:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -8660,7 +8894,7 @@ export default {
           try {
             events = await fetchLiveMarketCalendarAsync(lastKnownScreenerUniverse ?? undefined);
           } catch (liveErr) {
-            console.warn("fetchLiveMarketCalendarAsync failed, falling back:", liveErr);
+            logWarn("fetchLiveMarketCalendarAsync failed, falling back:", liveErr);
             events =
               (!forceRefresh && lastKnownCalendarEvents) ||
               fetchLiveMarketCalendar(lastKnownScreenerUniverse ?? undefined);
@@ -8684,7 +8918,7 @@ export default {
             "cache-control": cacheControl,
           });
         } catch (err) {
-          console.error("API Error [market-calendar]:", err);
+          logError("API Error [market-calendar]:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -8803,7 +9037,13 @@ export default {
               });
             }
             if (row.ticker) {
-              const ticker = String(row.ticker).trim().toUpperCase();
+              // Normalize with the shared ticker rule (trim, full-width to
+              // half-width, upper-case), not a private toUpperCase copy, so a
+              // legacy full-width/lower-case row reads back in the same form
+              // the write contract accepts.
+              const ticker = normalizeTicker(
+                typeof row.ticker === "string" ? row.ticker : String(row.ticker),
+              );
               if (!ticker) continue;
               // Legacy rows may carry NULL, zero or negative weights. The write
               // endpoints reject a non-positive weight, so a basket read from
@@ -8814,6 +9054,12 @@ export default {
                 Number.isFinite(rawWeight) && rawWeight > 0 ? rawWeight : LEGACY_REPAIRED_WEIGHT;
               const targetIndex = indicesMap.get(id);
               if (!targetIndex) continue;
+              // A database that has not applied the case-insensitive unique
+              // index yet can still hold legacy case-variant duplicates. The
+              // save/calculate contract rejects duplicate tickers, so collapse
+              // them here (the SQL orders canonical upper-case spellings
+              // first) instead of handing the client an unsaveable index.
+              if (targetIndex.basket.some((item) => item.ticker === ticker)) continue;
               targetIndex.basket.push({
                 ticker,
                 name:
@@ -8842,7 +9088,7 @@ export default {
             "cache-control": "no-cache",
           });
         } catch (err) {
-          console.error("API Error [indices]:", err);
+          logError("API Error [indices]:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -8931,7 +9177,11 @@ export default {
           if (
             body.description !== undefined &&
             (typeof body.description !== "string" ||
-              body.description.length > MAX_DESCRIPTION_LENGTH)
+              // Judge the stored value: the description is trimmed before it is
+              // persisted, and the client checks the trimmed length too, so
+              // validating the untrimmed text rejected a 500-character
+              // description that merely carried trailing whitespace.
+              body.description.trim().length > MAX_DESCRIPTION_LENGTH)
           ) {
             return json({ error: INVALID_DESCRIPTION_MESSAGE }, 400, request);
           }
@@ -9070,7 +9320,7 @@ export default {
                 }
               }
             } catch (quotaLookupErr) {
-              console.error("Failed to check index creator stock quota:", quotaLookupErr);
+              logError("Failed to check index creator stock quota:", quotaLookupErr);
               return json(
                 { error: CREATOR_STOCK_LIMIT_UNKNOWN_MESSAGE },
                 503,
@@ -9413,7 +9663,7 @@ export default {
             request,
           );
         } catch (err) {
-          console.error("API Error [POST indices]:", err);
+          logError("API Error [POST indices]:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -9505,7 +9755,7 @@ export default {
 
           return json({ ok: true, id, message: "Index deleted successfully" }, 200, request);
         } catch (err) {
-          console.error("API Error [DELETE indices]:", err);
+          logError("API Error [DELETE indices]:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -9663,14 +9913,14 @@ export default {
               // request continues with the quota unenforced. Any other D1
               // failure must not bypass the budget: fail closed.
               if (!isMissingTableError(quotaErr, "sync_quota")) {
-                console.error("sync-prices: the daily quota check failed:", quotaErr);
+                logError("sync-prices: the daily quota check failed:", quotaErr);
                 return json(
                   { error: "価格同期の上限を確認できないため、後で再試行してください" },
                   503,
                   request,
                 );
               }
-              console.warn("sync-prices: the daily quota could not be enforced:", quotaErr);
+              logWarn("sync-prices: the daily quota could not be enforced:", quotaErr);
             }
           }
 
@@ -9976,7 +10226,7 @@ export default {
 
           return json({ ok: true, results }, 200, request);
         } catch (err) {
-          console.error("API Error [sync-prices]:", err);
+          logError("API Error [sync-prices]:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -10070,7 +10320,8 @@ export default {
                   try {
                     const parsedSeries = sanitizePriceSeries(JSON.parse(row.prices));
                     if (parsedSeries.length > 0) {
-                      pricesByTicker.set(row.ticker.trim().toUpperCase(), parsedSeries);
+                      const storedTicker = normalizeTicker(row.ticker);
+                      if (storedTicker) pricesByTicker.set(storedTicker, parsedSeries);
                     }
                   } catch {
                     // malformed json
@@ -10083,9 +10334,7 @@ export default {
             }
 
             // Fallback to legacy stock_prices for any tickers not found in stock_series
-            const missingTickers = chunk.filter(
-              (t) => !pricesByTicker.has(t.trim().toUpperCase()),
-            );
+            const missingTickers = chunk.filter((t) => !pricesByTicker.has(normalizeTicker(t)));
             if (missingTickers.length > 0) {
               try {
                 const { results: dbPrices } = await env.DB.prepare(
@@ -10099,8 +10348,7 @@ export default {
                   .all();
 
                 (dbPrices as { ticker: string; date: string; price: number }[]).forEach((row) => {
-                  const ticker =
-                    typeof row.ticker === "string" ? row.ticker.trim().toUpperCase() : "";
+                  const ticker = normalizeTicker(row.ticker);
                   if (!ticker) return;
                   let bucket = pricesByTicker.get(ticker);
                   if (!bucket) {
@@ -10159,7 +10407,7 @@ export default {
 
           return json(responseData, 200, request);
         } catch (err) {
-          console.error("API Error [calculate]:", err);
+          logError("API Error [calculate]:", err);
           return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
         }
       }
@@ -10207,7 +10455,7 @@ export default {
             headers,
           });
         } catch (assetErr) {
-          console.error("Failed to fetch static asset from env.ASSETS:", assetErr);
+          logError("Failed to fetch static asset from env.ASSETS:", assetErr);
           return json(
             { error: STATIC_ASSET_LOAD_FAILED_MESSAGE },
             502,
@@ -10218,7 +10466,7 @@ export default {
 
       return json({ error: STATIC_ASSET_HANDLER_UNAVAILABLE_MESSAGE }, 404, request);
     } catch (unhandledErr) {
-      console.error("Unhandled Worker error:", unhandledErr);
+      logError("Unhandled Worker error:", unhandledErr);
       return json({ error: INTERNAL_SERVER_ERROR_MESSAGE }, 500, request);
     }
   },
@@ -10228,9 +10476,11 @@ export default {
     env: Env,
     ctx?: WorkerExecutionContext,
   ): Promise<void> {
+    registerEnvLogSecrets(env);
+    logEnvConfigWarningsOnce(env);
     const now = Math.floor((controller?.scheduledTime || Date.now()) / 1000);
     const purgeTask = purgeExpiredSecurityRows(env, now).catch((err) => {
-      console.error("Scheduled purgeExpiredSecurityRows failed:", err);
+      logError("Scheduled purgeExpiredSecurityRows failed:", err);
       // Rethrow so the platform records the invocation as failed instead of
       // reporting a swallowed success; the daily cadence retries tomorrow.
       throw err;

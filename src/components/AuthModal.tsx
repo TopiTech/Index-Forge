@@ -279,6 +279,11 @@ export function AuthModal({
             type="button"
             id="auth-modal-mode-admin"
             aria-pressed={authMode === "admin"}
+            // Switching modes while a request is in flight let the settled
+            // result (error text / lockout / Turnstile reset) land on the other
+            // mode's form. Every other control is locked during submit; keep
+            // the mode fixed until the attempt settles.
+            disabled={loading || isSubmitting}
             onKeyDown={handleModeKeyDown}
             onClick={() => {
               if (authMode !== "admin") {
@@ -297,7 +302,8 @@ export function AuthModal({
               padding: "8px 12px",
               borderRadius: 8,
               border: "none",
-              cursor: "pointer",
+              cursor: loading || isSubmitting ? "not-allowed" : "pointer",
+              opacity: loading || isSubmitting ? 0.6 : 1,
               fontSize: 13,
               fontWeight: 600,
               transition: "all 0.15s ease",
@@ -313,6 +319,7 @@ export function AuthModal({
             type="button"
             id="auth-modal-mode-user"
             aria-pressed={authMode === "user"}
+            disabled={loading || isSubmitting}
             onKeyDown={handleModeKeyDown}
             onClick={() => {
               if (authMode !== "user") {
@@ -331,7 +338,8 @@ export function AuthModal({
               padding: "8px 12px",
               borderRadius: 8,
               border: "none",
-              cursor: "pointer",
+              cursor: loading || isSubmitting ? "not-allowed" : "pointer",
+              opacity: loading || isSubmitting ? 0.6 : 1,
               fontSize: 13,
               fontWeight: 600,
               transition: "all 0.15s ease",

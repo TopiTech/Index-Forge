@@ -124,6 +124,18 @@ export interface IndexBuilderContentProps {
 }
 
 /**
+ * Largest index definition file (JSON / CSV) accepted by the importer.
+ *
+ * `FileReader.readAsText` materialises the whole file as one string on the
+ * main thread, so a multi-gigabyte selection froze the builder (or exhausted
+ * the tab's memory) before any parser could reject it. An exported index of a
+ * few thousand constituents is a few hundred kilobytes; 5 MB is far beyond any
+ * valid definition and rejects pathological files up front.
+ */
+const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
+export const MAX_IMPORT_FILE_SIZE_LABEL = "5MB";
+
+/**
  * WeightNumberInput backed by shared WeightDraftInput.
  */
 function WeightNumberInput({
@@ -436,6 +448,19 @@ export function IndexBuilderContent({
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      // Reject before reading: also supersede/abort any read still in flight
+      // for the previous selection so its late result cannot land after this.
+      fileImportSequenceRef.current += 1;
+      fileReaderRef.current?.abort();
+      fileReaderRef.current = null;
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setError(
+        `ファイルサイズが大きすぎます（最大${MAX_IMPORT_FILE_SIZE_LABEL}まで）。`,
+      );
+      return;
+    }
 
     const sequence = fileImportSequenceRef.current + 1;
     fileImportSequenceRef.current = sequence;

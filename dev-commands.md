@@ -2,6 +2,7 @@
 
 ## Setup
 
+- Node.js 22.22.2 or newer (`.nvmrc` pins 22; `package.json` declares the engine floor). CI uses Node 22.
 - `npm install`
   - Install all project dependencies.
 
@@ -16,7 +17,7 @@
 ## Build and preview
 
 - `npm run build`
-  - Run TypeScript checks for both the app and worker, then build the Vite production bundle.
+  - Run TypeScript checks for the app, worker and tests, then build the Vite production bundle.
 
 - `npm run preview`
   - Preview the built production output locally.
@@ -27,7 +28,7 @@
   - Run ESLint over the whole project with `--max-warnings=0`, so a warning fails the run exactly like an error (CI gates on it).
 
 - `npm test`
-  - Run the Vitest suite once (CI gates deploys on lint + test).
+  - Run the three-stage test command once: the test-runner coverage gate (`scripts/check-test-coverage.mjs`), the meta-test gate (`scripts/check-meta-test-gate.mjs`), then `vitest run`. CI gates deploys on lint + test.
 
 - `npm run test:watch`
   - Run Vitest in watch mode.

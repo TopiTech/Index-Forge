@@ -38,7 +38,15 @@ export const IGNORED_DIRS = new Set([
   ".vite",
   ".wrangler",
   ".next",
+  // Hidden agent/tool workspace directories (see check-test-coverage.mjs).
+  ".agent",
+  ".agents",
+  ".claude",
+  ".commandcode",
+  ".codewhale",
   ".freebuff",
+  ".mimo",
+  ".pi",
 ]);
 
 const TEST_FILE_RE = /\.(test|spec)\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;

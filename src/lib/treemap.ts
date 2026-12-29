@@ -22,8 +22,14 @@ const MIN_VALUE = 0.0001;
 function getWorstAspectRatio(row: TreemapDatum[], rowValue: number, shortSide: number): number {
   if (row.length === 0 || rowValue <= 0 || shortSide <= 0) return Number.POSITIVE_INFINITY;
 
-  const maxValue = Math.max(...row.map((item) => item.value));
-  const minValue = Math.min(...row.map((item) => item.value));
+  // Iterate instead of Math.max(...row.map(...)): spreading a very large row
+  // overflows the argument stack and throws RangeError.
+  let maxValue = Number.NEGATIVE_INFINITY;
+  let minValue = Number.POSITIVE_INFINITY;
+  for (const item of row) {
+    if (item.value > maxValue) maxValue = item.value;
+    if (item.value < minValue) minValue = item.value;
+  }
   if (minValue <= 0) return Number.POSITIVE_INFINITY;
 
   const shortSideSquared = shortSide * shortSide;
@@ -41,10 +47,22 @@ function normalizeData(data: readonly TreemapDatum[]): TreemapDatum[] {
   const smallestPositive = values.filter((value) => value > 0).sort((a, b) => a - b)[0] ?? 1;
   const safeValues = values.map((value) => (value > 0 ? value : Math.min(MIN_VALUE, smallestPositive)));
   const safeTotal = safeValues.reduce((sum, value) => sum + value, 0);
+  const equalShare = data.length > 0 ? 1 / data.length : 0;
+  const usableTotals = Number.isFinite(total) && total > 0 && Number.isFinite(safeTotal) && safeTotal > 0;
+  // Values near Number.MAX_VALUE overflow both sums to Infinity; dividing by
+  // Infinity would zero every tile. Scale by the largest value in that case so
+  // the relative areas are preserved and the tile area sum stays at 1.
+  const maxSafeValue = safeValues.reduce((max, value) => (value > max ? value : max), 0);
+  const scaledTotal =
+    maxSafeValue > 0 ? safeValues.reduce((sum, value) => sum + value / maxSafeValue, 0) : 0;
 
   return data.map((item, index) => ({
     key: item.key,
-    value: total > 0 ? safeValues[index] / safeTotal : data.length > 0 ? 1 / data.length : 0,
+    value: usableTotals
+      ? safeValues[index] / safeTotal
+      : total > 0 && scaledTotal > 0 && Number.isFinite(scaledTotal)
+        ? safeValues[index] / maxSafeValue / scaledTotal
+        : equalShare,
   }));
 }
 

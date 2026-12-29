@@ -32,11 +32,36 @@ export interface DropIndexMigrationStep {
   sql: string;
 }
 
+/** Idempotent legacy-data repair that runs only while `beforeIndex` is missing. */
+export interface RepairMigrationStep {
+  type: "repair";
+  name: string;
+  beforeIndex: string;
+  sql: string;
+}
+
 export type MigrationStep =
   | TableMigrationStep
   | IndexMigrationStep
   | ColumnMigrationStep
-  | DropIndexMigrationStep;
+  | DropIndexMigrationStep
+  | RepairMigrationStep;
+
+export interface WranglerRunner {
+  cmd: string;
+  baseArgs: string[];
+  options: {
+    encoding: "utf8";
+    stdio: ("pipe" | "inherit" | "ignore")[];
+    timeout: number;
+    maxBuffer: number;
+    shell?: boolean;
+  };
+}
+
+export const MIGRATION_COMMAND_TIMEOUT_MS: number;
+
+export function getWranglerRunner(): WranglerRunner;
 
 export interface DatabaseProbeResult {
   tables: Set<string>;

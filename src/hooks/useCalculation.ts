@@ -5,11 +5,10 @@ import { calculateStockDetails } from "../lib/analytics";
 import {
   CALCULATION_REQUEST_TIMEOUT_MS,
   fetchWithNetworkMark,
+  parseCalculateResponse,
   readJsonBody,
   readResponseErrorMessage,
   releaseResponse,
-  sanitizeIndexSeries,
-  sanitizeStockUniverse,
 } from "../lib/apiContract";
 import { getIndexCoverageWarnings, sanitizeBasketForRequest } from "../lib/indexEngine";
 import { getAuthHeaders } from "../lib/auth";
@@ -348,11 +347,14 @@ export function useCalculation(selectedIndex: CustomIndex | null, enabled = true
         if (!res.ok) {
           throw new Error(await readResponseErrorMessage(res, "指数の計算に失敗しました"));
         }
-        // HTTP 200 でも JSON でない本文(プロキシのHTMLエラー画面等)は、
-        // 生の SyntaxError として利用者に見えていたため、契約モジュールの
-        // ヘルパーで一括して「応答なし」に落とす。
-        const data = await readJsonBody<{ series?: unknown; stockUniverse?: unknown }>(res);
+        // HTTP 200 でも JSON でない本文(プロキシのHTMLエラー画面等)や
+        // 契約と違う JSON (配列・プリミティブ・別物のオブジェクト) は、
+        // 生の SyntaxError として、あるいは「データなし」として利用者に
+        // 見えていた。共有パーサに通し、どのフィールドも持たない本文は
+        // 無効な応答として明示的に失敗させる。
+        const rawData: unknown = await readJsonBody(res);
         if (controller.signal.aborted || activeCalculationKeyRef.current !== basketKey) return;
+        const data = parseCalculateResponse(rawData);
         if (!data) {
           throw new Error("サーバーから無効な応答が返されました");
         }
@@ -360,9 +362,9 @@ export function useCalculation(selectedIndex: CustomIndex | null, enabled = true
         // deployment can return an unrelated JSON shape). Sanitizing here is
         // what keeps one malformed entry from crashing calculateStockDetails
         // during the next render.
-        const calculatedSeries = sanitizeIndexSeries(data.series);
+        const calculatedSeries = data.series;
         setCustomSeries(calculatedSeries);
-        const universe = sanitizeStockUniverse(data.stockUniverse);
+        const universe = data.stockUniverse;
         setStockUniverse(universe);
 
         if (requestBasket.length > 0) {

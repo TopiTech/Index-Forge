@@ -7,6 +7,7 @@ import { isBenchmarkDataForSymbol, useBenchmark, AVAILABLE_BENCHMARKS } from "./
 import { useCalculation } from "./hooks/useCalculation";
 import { useAuth } from "./hooks/useAuth";
 import { useToast } from "./components/Toast";
+import { ViewErrorBoundary } from "./components/ErrorFallback";
 import { addWatchlistTickerDetailed, addPortfolioPosition, todayJstDateString } from "./lib/portfolioStorage";
 import { reportAddStockResult } from "./lib/addStockFeedback";
 import { normalizeTicker } from "./lib/yahooSymbol";
@@ -232,7 +233,11 @@ function PageLayout({
                 navToggleRef={navToggleRef}
               />
               <TradingViewTickerTape />
-              <main style={{ minHeight: "calc(100vh - 280px)" }}>{children}</main>
+              <main style={{ minHeight: "calc(100vh - 280px)" }}>
+                {/* One broken view must not blank the shell: the boundary keeps the
+                    header/sidebar/navigation alive and clears itself on navigation. */}
+                <ViewErrorBoundary resetKey={currentView}>{children}</ViewErrorBoundary>
+              </main>
             </div>
           </div>
         </div>
@@ -1138,12 +1143,14 @@ function AppContent({
 
   if (currentView === "tutorial") {
     return (
-      <Suspense fallback={<LoadingScreen />}>
-        <TutorialPage
-          onComplete={() => navigateTo("dashboard")}
-          onSkip={() => navigateTo("dashboard")}
-        />
-      </Suspense>
+      <ViewErrorBoundary resetKey="tutorial">
+        <Suspense fallback={<LoadingScreen />}>
+          <TutorialPage
+            onComplete={() => navigateTo("dashboard")}
+            onSkip={() => navigateTo("dashboard")}
+          />
+        </Suspense>
+      </ViewErrorBoundary>
     );
   }
 
@@ -1336,15 +1343,17 @@ function AppContent({
 
   if (currentView === "admin") {
     return (
-      <Suspense fallback={<LoadingScreen />}>
-        <AdminDashboard
-          indices={indices}
-          onBackToApp={() => navigateTo("dashboard")}
-          onRefreshIndices={refreshIndices}
-          saveCustomIndex={saveCustomIndex}
-          deleteCustomIndex={deleteCustomIndex}
-        />
-      </Suspense>
+      <ViewErrorBoundary resetKey="admin">
+        <Suspense fallback={<LoadingScreen />}>
+          <AdminDashboard
+            indices={indices}
+            onBackToApp={() => navigateTo("dashboard")}
+            onRefreshIndices={refreshIndices}
+            saveCustomIndex={saveCustomIndex}
+            deleteCustomIndex={deleteCustomIndex}
+          />
+        </Suspense>
+      </ViewErrorBoundary>
     );
   }
 

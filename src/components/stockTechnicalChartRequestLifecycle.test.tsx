@@ -281,4 +281,68 @@ describe("StockTechnicalChart request lifecycle (S5)", () => {
     expect(requestedUrls).toEqual(["/api/snapshot?symbol=ETH-USD"]);
     expect(screen.queryByText(SYNTHETIC_BADGE)).toBeNull();
   });
+
+  it("drops invalid snapshot points (impossible date / non-positive close) before charting", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : String(input);
+        if (url.startsWith("/api/snapshot?symbol=ETH-USD")) {
+          return Promise.resolve(
+            jsonResponse({
+              series: [
+                { date: "2026-10-20", close: 2850 },
+                { date: "2026-02-30", close: 2900 },
+                { date: "2026-10-21", close: -1 },
+                { date: "not-a-date", close: 3000 },
+              ],
+            }),
+          );
+        }
+        return Promise.resolve(jsonResponse({}));
+      }),
+    );
+
+    render(
+      <StockTechnicalChart
+        stock={createStockQuote({ ticker: "ETH-USD", name: "Ethereum" })}
+        theme="dark"
+      />,
+    );
+
+    await waitFor(() => expect(document.querySelector(".spin.animate-spin")).toBeNull());
+    // A usable point remains, so the real series is drawn (not the synthetic
+    // fallback), and the impossible calendar date never reaches the axis.
+    expect(screen.queryByText(SYNTHETIC_BADGE)).toBeNull();
+    expect(document.body.textContent).not.toContain("2/30");
+  });
+
+  it("falls back to the disclosed synthetic series when every snapshot point is invalid", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : String(input);
+        if (url.startsWith("/api/snapshot?symbol=ETH-USD")) {
+          return Promise.resolve(
+            jsonResponse({
+              series: [
+                { date: "2026-02-30", close: 2900 },
+                { date: "2026-10-21", close: -1 },
+              ],
+            }),
+          );
+        }
+        return Promise.resolve(jsonResponse({}));
+      }),
+    );
+
+    render(
+      <StockTechnicalChart
+        stock={createStockQuote({ ticker: "ETH-USD", name: "Ethereum" })}
+        theme="dark"
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByText(SYNTHETIC_BADGE)).toBeTruthy());
+  });
 });

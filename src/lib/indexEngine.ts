@@ -82,12 +82,26 @@ export function redistributeWeightsExact<T extends { weight: number }>(
       ? item.weight
       : 0,
   );
-  const currentTotal = safeWeights.reduce((sum, w) => sum + w, 0);
-  if (currentTotal <= 0) {
+  const rawTotal = safeWeights.reduce((sum, w) => sum + w, 0);
+  if (rawTotal <= 0) {
+    return equalizeWeightsExact(items, safeDecimals);
+  }
+  // A sum of large finite weights can overflow to Infinity; every share then
+  // becomes 0 and the function returned a near-zero total. Normalizing by the
+  // largest weight in that case keeps the ratios (and the exact 100% sum).
+  const scale = Number.isFinite(rawTotal)
+    ? 1
+    : safeWeights.reduce((max, w) => (w > max ? w : max), 0);
+  if (!Number.isFinite(scale) || scale <= 0) {
+    return equalizeWeightsExact(items, safeDecimals);
+  }
+  const scaledWeights = scale === 1 ? safeWeights : safeWeights.map((w) => w / scale);
+  const currentTotal = scaledWeights.reduce((sum, w) => sum + w, 0);
+  if (!Number.isFinite(currentTotal) || currentTotal <= 0) {
     return equalizeWeightsExact(items, safeDecimals);
   }
 
-  const exactUnits = safeWeights.map((w) => (w / currentTotal) * totalUnits);
+  const exactUnits = scaledWeights.map((w) => (w / currentTotal) * totalUnits);
   const floors = exactUnits.map((u) => Math.max(1, Math.floor(u)));
   let currentFloorSum = floors.reduce((sum, f) => sum + f, 0);
 
@@ -120,8 +134,11 @@ export function redistributeWeightsExact<T extends { weight: number }>(
     .sort((a, b) => b.remainder - a.remainder);
 
   const allocated = [...floors];
-  for (let i = 0; i < remainder && i < order.length; i++) {
-    allocated[order[i].index] += 1;
+  // Distribute every leftover unit: when the floors were clamped up to the
+  // 0.01% minimum, remainder is always <= order.length, but cycling the
+  // order keeps the total exact even if that invariant ever changes.
+  for (let i = 0; i < remainder && order.length > 0; i++) {
+    allocated[order[i % order.length].index] += 1;
   }
 
   return items.map((item, i) => ({

@@ -292,4 +292,61 @@ describe("TASK-04: UI Number Input Draft State Resilience", () => {
       expect(builderBaseInput.value).toBe("1000");
     });
   });
+
+  describe("IndexBuilderContent import file size guard", () => {
+    function builderFileInput(): HTMLInputElement {
+      return screen.getByLabelText(
+        "指数定義ファイル（JSONまたはCSV）をインポート",
+      ) as HTMLInputElement;
+    }
+
+    function jsonFileWithSize(bytes: number): File {
+      const file = new File(["{}"], "index.json", { type: "application/json" });
+      Object.defineProperty(file, "size", { value: bytes });
+      return file;
+    }
+
+    it("rejects an oversized definition file before constructing a FileReader", () => {
+      const readerCtor = vi.fn();
+      vi.stubGlobal("FileReader", readerCtor);
+      render(<IndexBuilderContent onSave={vi.fn(async () => ({ ok: true }))} />);
+
+      const input = builderFileInput();
+      fireEvent.change(input, { target: { files: [jsonFileWithSize(5 * 1024 * 1024 + 1)] } });
+
+      expect(readerCtor).not.toHaveBeenCalled();
+      expect(
+        screen.getByText(/ファイルサイズが大きすぎます（最大5MBまで）/),
+      ).toBeTruthy();
+    });
+
+    it("still reads a definition file exactly at the 5 MB boundary", () => {
+      const readers: { aborted: boolean; finish: (text: string) => void }[] = [];
+      class BoundaryFileReader {
+        onload: ((event: { target: { result: string } }) => void) | null = null;
+        onerror: (() => void) | null = null;
+        onabort: (() => void) | null = null;
+        aborted = false;
+        constructor() {
+          readers.push(this);
+        }
+        readAsText(): void {}
+        abort(): void {
+          this.aborted = true;
+          this.onabort?.();
+        }
+        finish(text: string): void {
+          this.onload?.({ target: { result: text } });
+        }
+      }
+      vi.stubGlobal("FileReader", BoundaryFileReader);
+      render(<IndexBuilderContent onSave={vi.fn(async () => ({ ok: true }))} />);
+
+      const input = builderFileInput();
+      fireEvent.change(input, { target: { files: [jsonFileWithSize(5 * 1024 * 1024)] } });
+
+      expect(readers).toHaveLength(1);
+      expect(readers[0].aborted).toBe(false);
+    });
+  });
 });

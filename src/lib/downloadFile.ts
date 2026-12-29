@@ -10,10 +10,15 @@ export function downloadBlob(blob: Blob, filename: string): void {
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 1000);
+  try {
+    document.body.appendChild(a);
+    a.click();
+  } finally {
+    // Always detach the anchor and release the object URL, even when click()
+    // throws: a leaked blob URL keeps the Blob alive for the document lifetime.
+    if (a.parentNode === document.body) document.body.removeChild(a);
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }
 }

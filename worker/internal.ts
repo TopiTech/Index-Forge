@@ -56,6 +56,10 @@ export {
   checkAdminLoginLockout,
   recordAdminLoginFailure,
   resetAdminLoginAttempts,
+  ADMIN_LOGIN_SLOT_ENDPOINT,
+  reserveAdminLoginAttemptSlot,
+  releaseAdminLoginAttemptSlot,
+  clearAdminLoginAttemptSlots,
   // Administrator sessions (SEC-01) — the only gate for privileged paths
   ADMIN_SESSION_HEADER,
   ADMIN_SESSION_TTL_SECONDS,

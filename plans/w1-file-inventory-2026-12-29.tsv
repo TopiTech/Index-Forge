@@ -1,0 +1,541 @@
+path	lines	is_test	vitest_tests	layer	owner	note
+.agents/skills/comprehensive-code-review/SKILL.md	173	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+.commandcode/taste/taste.md	4	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+.commandcode/taste/taste/taste.md	48	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+.dev.vars.example	15	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+.env.example	4	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+.gitattributes	12	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+.github/workflows/ci.yml	75	no	0	共通・設定	共通・設定	CI/CD
+.github/workflows/deploy.yml	79	no	0	共通・設定	共通・設定	CI/CD
+.gitignore	51	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+.nvmrc	1	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+.pi/.goals-pool-snapshot.json	1	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+.pi/final-report.md	61	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+.pi/goals/.goal-ledger-checkpoint.json	1	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+.pi/goals/archived/goal_2026091613413293_mu3h6j41-ittvq3.md	111	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+.pi/goals/goal_events.jsonl	41	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+.pi/review-findings.md	117	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+LICENSE	21	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+README.md	100	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+dev-commands.md	87	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+docs/REVIEW_ISSUES.md	493	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+docs/REVIEW_PHASE1_2026-10-28.md	404	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+docs/integration-tests.md	46	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+eslint.config.js	95	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+index.html	25	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+package-lock.json	8337	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+package.json	65	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+plans/comprehensive-review-2026-11-19-findings.md	123	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+plans/comprehensive-review-final-audit-report.md	81	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+plans/comprehensive-review-findings.md	1116	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+plans/mission-pass1-audit-report.md	523	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+plans/phase1-review-and-fix-plan.md	155	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+plans/review-2026-12-28-ledger.md	61	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+plans/review-2026-12-28-second-pass-ledger.md	89	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+plans/review-2026-12-28-ui-worker-w8.md	36	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+plans/round2-remediation-ledger.md	370	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+plans/ui-renewal-plan.md	166	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+plans/w2-horizontal-matrix-2026-12-28.md	235	no	0	共通・設定	共通・設定	ドキュメント/レビュー記録
+public/asset-error-recovery.js	68	no	0	UI	UI	静的ブートストラップ資産
+public/favicon.svg	5	no	0	UI	UI	静的ブートストラップ資産
+public/reload-suppress.js	23	no	0	UI	UI	静的ブートストラップ資産
+schema.dev.sql	14	no	0	データ層	データ層	スキーマ/シード/生成済みDDL
+schema.migration.sql	180	no	0	データ層	データ層	スキーマ/シード/生成済みDDL
+schema.sql	159	no	0	データ層	データ層	スキーマ/シード/生成済みDDL
+scripts/apply-migrations.d.mts	112	no	0	データ層	データ層	マイグレーション/スキーマ生成
+scripts/apply-migrations.mjs	338	no	0	データ層	データ層	マイグレーション/スキーマ生成
+scripts/apply-migrations.test.mjs	135	yes	11	テスト	統合テスト	テスト対象: 共通・設定（ゲート/生成スクリプト）
+scripts/check-first-paint.mjs	218	no	0	共通・設定	共通・設定	ビルド/テストゲートスクリプト
+scripts/check-first-paint.test.mjs	162	yes	8	テスト	統合テスト	テスト対象: 共通・設定（ゲート/生成スクリプト）
+scripts/check-meta-test-gate.mjs	321	no	0	共通・設定	共通・設定	ビルド/テストゲートスクリプト
+scripts/check-meta-test-gate.test.mjs	304	yes	18	テスト	統合テスト	テスト対象: 共通・設定（ゲート/生成スクリプト）
+scripts/check-test-coverage.mjs	202	no	0	共通・設定	共通・設定	ビルド/テストゲートスクリプト
+scripts/check-test-coverage.test.mjs	232	yes	18	テスト	統合テスト	テスト対象: 共通・設定（ゲート/生成スクリプト）
+scripts/generate-schema-steps.mjs	32	no	0	データ層	データ層	マイグレーション/スキーマ生成
+scripts/schema-source.d.mts	17	no	0	データ層	データ層	マイグレーション/スキーマ生成
+scripts/schema-source.mjs	412	no	0	データ層	データ層	マイグレーション/スキーマ生成
+scripts/source-pin-registry.json	452	no	0	共通・設定	共通・設定	ビルド/テストゲートスクリプト
+scripts/vite-config.test.mjs	45	yes	2	テスト	統合テスト	テスト対象: 共通・設定（ゲート/生成スクリプト）
+seed.sql	267	no	0	データ層	データ層	スキーマ/シード/生成済みDDL
+src/App.tsx	1666	no	0	UI	UI	
+src/components/AddStockModal.tsx	449	no	0	UI	UI	
+src/components/AdminDashboard.tsx	3337	no	0	UI	UI	
+src/components/AuthModal.tsx	647	no	0	UI	UI	
+src/components/BenchmarkSelector.tsx	46	no	0	UI	UI	
+src/components/CalendarPage.tsx	1585	no	0	UI	UI	
+src/components/ConfirmModal.tsx	125	no	0	UI	UI	
+src/components/ConstituentsTable.tsx	1033	no	0	UI	UI	
+src/components/DataFreshness.tsx	97	no	0	UI	UI	
+src/components/DisclaimerPage.tsx	185	no	0	UI	UI	
+src/components/EditPasswordModal.tsx	586	no	0	UI	UI	
+src/components/EmptyState.tsx	53	no	0	UI	UI	
+src/components/ErrorFallback.tsx	204	no	0	UI	UI	
+src/components/Footer.tsx	281	no	0	UI	UI	
+src/components/GlobalSearchModal.tsx	890	no	0	UI	UI	
+src/components/Header.tsx	252	no	0	UI	UI	
+src/components/IndexBuilderContent.tsx	1401	no	0	UI	UI	
+src/components/IndexBuilderModal.tsx	165	no	0	UI	UI	
+src/components/IndexBuilderPage.tsx	208	no	0	UI	UI	
+src/components/IndexSelector.tsx	363	no	0	UI	UI	
+src/components/LoadingScreen.tsx	59	no	0	UI	UI	
+src/components/MarketOverviewPage.test.tsx	360	yes	12	テスト	統合テスト	テスト対象: UI
+src/components/MarketOverviewPage.tsx	887	no	0	UI	UI	
+src/components/MobileBottomNav.tsx	61	no	0	UI	UI	
+src/components/ModalBase.tsx	180	no	0	UI	UI	
+src/components/PerformanceChart.tsx	947	no	0	UI	UI	
+src/components/PortfolioManagerPage.tsx	2441	no	0	UI	UI	
+src/components/PortfolioPage.tsx	272	no	0	UI	UI	
+src/components/RiskMetricsCard.tsx	191	no	0	UI	UI	
+src/components/RoleRadioGroup.tsx	55	no	0	UI	UI	
+src/components/ScreenerPage.tsx	1418	no	0	UI	UI	
+src/components/Sidebar.tsx	342	no	0	UI	UI	
+src/components/SimulationPreview.tsx	656	no	0	UI	UI	
+src/components/Skeleton.tsx	202	no	0	UI	UI	
+src/components/StatsGrid.tsx	197	no	0	UI	UI	
+src/components/StockAnalysisPage.tsx	1252	no	0	UI	UI	
+src/components/StockDetailPage.tsx	978	no	0	UI	UI	
+src/components/StockTechnicalChart.test.ts	122	yes	22	テスト	統合テスト	テスト対象: UI
+src/components/StockTechnicalChart.tsx	1298	no	0	UI	UI	
+src/components/ThemeBreakdown.tsx	128	no	0	UI	UI	
+src/components/ThemeControls.tsx	186	no	0	UI	UI	
+src/components/ThemeHeatmap.tsx	455	no	0	UI	UI	
+src/components/Toast.tsx	275	no	0	UI	UI	
+src/components/TradingViewChartModal.tsx	908	no	0	UI	UI	
+src/components/TradingViewTickerTape.tsx	639	no	0	UI	UI	
+src/components/TurnstileWidget.test.tsx	136	yes	4	テスト	統合テスト	テスト対象: UI
+src/components/TurnstileWidget.tsx	308	no	0	UI	UI	
+src/components/Tutorial3DCanvas.test.tsx	220	yes	9	テスト	統合テスト	テスト対象: UI
+src/components/Tutorial3DCanvas.tsx	361	no	0	UI	UI	
+src/components/Tutorial3DScene.test.ts	98	yes	7	テスト	統合テスト	テスト対象: UI
+src/components/Tutorial3DScene.ts	994	no	0	UI	UI	
+src/components/TutorialPage.tsx	491	no	0	UI	UI	
+src/components/adminDashboardCreatedDate.test.tsx	112	yes	4	テスト	統合テスト	テスト対象: UI
+src/components/adminDashboardNetworkMessage.test.tsx	95	yes	2	テスト	統合テスト	テスト対象: UI
+src/components/adminRequestOwnership.test.tsx	321	yes	8	テスト	統合テスト	テスト対象: UI
+src/components/appAddStockToIndex.test.tsx	204	yes	3	テスト	統合テスト	テスト対象: UI
+src/components/appNavigationModalRegression.test.tsx	165	yes	1	テスト	統合テスト	テスト対象: UI
+src/components/appPendingDeepLink.test.tsx	131	yes	1	テスト	統合テスト	テスト対象: UI
+src/components/authTurnstileConfigFailure.test.tsx	79	yes	2	テスト	統合テスト	テスト対象: UI
+src/components/batch2UiModalNavigation.test.tsx	350	yes	11	テスト	統合テスト	テスト対象: UI
+src/components/batch3ModalAuthMacro.test.tsx	336	yes	9	テスト	統合テスト	テスト対象: UI
+src/components/batch3UiAccessibilityTokens.test.tsx	421	yes	10	テスト	統合テスト	テスト対象: UI
+src/components/calendarRevisedPrevious.test.tsx	100	yes	3	テスト	統合テスト	テスト対象: UI
+src/components/calendarValueProvenance.test.tsx	134	yes	3	テスト	統合テスト	テスト対象: UI
+src/components/changeTone.test.ts	125	yes	20	テスト	統合テスト	テスト対象: UI
+src/components/changeTone.ts	107	no	0	UI	UI	
+src/components/comprehensiveCodeReviewFixes.test.tsx	49	yes	2	テスト	統合テスト	テスト対象: UI
+src/components/comprehensiveReviewFixesFollowup.test.tsx	304	yes	6	テスト	統合テスト	テスト対象: UI
+src/components/comprehensiveUiReviewFixes.test.ts	186	yes	15	テスト	統合テスト	テスト対象: UI
+src/components/constituentsTableNanSafety.test.tsx	99	yes	1	テスト	統合テスト	テスト対象: UI
+src/components/demoDataBadgeBehavior.test.tsx	237	yes	4	テスト	統合テスト	テスト対象: UI
+src/components/editPasswordNetworkMessage.test.tsx	46	yes	1	テスト	統合テスト	テスト対象: UI
+src/components/globalSearchModalOverlay.test.ts	161	yes	7	テスト	統合テスト	テスト対象: UI
+src/components/globalSearchRecentAndHighlight.test.ts	122	yes	6	テスト	統合テスト	テスト対象: UI
+src/components/globalSearchRecentSanitize.test.ts	115	yes	7	テスト	統合テスト	テスト対象: UI
+src/components/headerAccessibility.test.tsx	165	yes	3	テスト	統合テスト	テスト対象: UI
+src/components/headerFreshnessVocabulary.test.tsx	106	yes	8	テスト	統合テスト	テスト対象: UI
+src/components/indexBuilderEnhancements.test.ts	116	yes	8	テスト	統合テスト	テスト対象: UI
+src/components/indexBuilderPostAuthSave.test.tsx	91	yes	2	テスト	統合テスト	テスト対象: UI
+src/components/modalLifecycleSafety.test.tsx	102	yes	2	テスト	統合テスト	テスト対象: UI
+src/components/navigationAccessibility.test.tsx	62	yes	3	テスト	統合テスト	テスト対象: UI
+src/components/portfolioAuthGate.test.tsx	172	yes	5	テスト	統合テスト	テスト対象: UI
+src/components/portfolioCsvImportToast.test.tsx	279	yes	7	テスト	統合テスト	テスト対象: UI
+src/components/portfolioEnhancements.test.ts	149	yes	9	テスト	統合テスト	テスト対象: UI
+src/components/portfolioFxRateDisclosure.test.tsx	176	yes	3	テスト	統合テスト	テスト対象: UI
+src/components/review2AppFixes.test.tsx	211	yes	3	テスト	統合テスト	テスト対象: UI
+src/components/review2LockoutExpiryFixes.test.tsx	129	yes	3	テスト	統合テスト	テスト対象: UI
+src/components/review2ScreenerTutorialSidebarFixes.test.tsx	190	yes	3	テスト	統合テスト	テスト対象: UI
+src/components/review2SearchFixes.test.tsx	94	yes	3	テスト	統合テスト	テスト対象: UI
+src/components/reviewAppPortfolioToast.test.tsx	120	yes	1	テスト	統合テスト	テスト対象: UI
+src/components/reviewP1AdminSecret.test.tsx	113	yes	1	テスト	統合テスト	テスト対象: UI
+src/components/reviewP1IndexBuilder.test.tsx	92	yes	3	テスト	統合テスト	テスト対象: UI
+src/components/reviewP1MarketNews.test.tsx	68	yes	5	テスト	統合テスト	テスト対象: UI
+src/components/reviewP1PortfolioFreshness.test.tsx	134	yes	2	テスト	統合テスト	テスト対象: UI
+src/components/reviewP1StockAnalysis.test.tsx	200	yes	6	テスト	統合テスト	テスト対象: UI
+src/components/reviewP1StockDetail.test.tsx	125	yes	2	テスト	統合テスト	テスト対象: UI
+src/components/reviewP1Tutorial.test.tsx	71	yes	2	テスト	統合テスト	テスト対象: UI
+src/components/reviewUnit3Fixes.test.tsx	148	yes	4	テスト	統合テスト	テスト対象: UI
+src/components/reviewUnit4Fixes.test.tsx	351	yes	7	テスト	統合テスト	テスト対象: UI
+src/components/round2PortfolioManagerStorage.test.tsx	312	yes	5	テスト	統合テスト	テスト対象: UI
+src/components/screenerKeyboardNavigation.test.tsx	84	yes	3	テスト	統合テスト	テスト対象: UI
+src/components/screenerUiEnhancements.test.ts	118	yes	13	テスト	統合テスト	テスト対象: UI
+src/components/searchResultClipping.test.tsx	133	yes	4	テスト	統合テスト	テスト対象: UI
+src/components/stockAnalysisPage.test.ts	164	yes	13	テスト	統合テスト	テスト対象: UI
+src/components/stockDetailAutoRetryTimer.test.tsx	189	yes	4	テスト	統合テスト	テスト対象: UI
+src/components/stockTechnicalChartCalculateTimeout.test.tsx	45	yes	1	テスト	統合テスト	テスト対象: UI
+src/components/stockTechnicalChartRefresh.test.tsx	145	yes	3	テスト	統合テスト	テスト対象: UI
+src/components/stockTechnicalChartRequestLifecycle.test.tsx	348	yes	9	テスト	統合テスト	テスト対象: UI
+src/components/stockTechnicalChartSeries.test.ts	72	yes	5	テスト	統合テスト	テスト対象: UI
+src/components/stockTechnicalChartVolume.test.tsx	105	yes	2	テスト	統合テスト	テスト対象: UI
+src/components/task04UiDraftInput.test.tsx	352	yes	9	テスト	統合テスト	テスト対象: UI
+src/components/themeHeatmapA11yAndNan.test.tsx	116	yes	2	テスト	統合テスト	テスト対象: UI
+src/components/toastIdCollision.test.tsx	113	yes	2	テスト	統合テスト	テスト対象: UI
+src/components/toastPauseResume.test.tsx	84	yes	1	テスト	統合テスト	テスト対象: UI
+src/components/tradingViewChartModalCleanup.test.tsx	177	yes	8	テスト	統合テスト	テスト対象: UI
+src/components/tradingViewMessageOrigin.test.tsx	149	yes	7	テスト	統合テスト	テスト対象: UI
+src/components/tradingViewTickerReference.test.ts	55	yes	6	テスト	統合テスト	テスト対象: UI
+src/components/tradingViewTickerTapeStaleState.test.tsx	332	yes	5	テスト	統合テスト	テスト対象: UI
+src/components/tutorialPageBehavior.test.tsx	350	yes	15	テスト	統合テスト	テスト対象: UI
+src/components/ui.tsx	289	no	0	UI	UI	
+src/components/uiAndResponsiveEnhancements.test.ts	84	yes	7	テスト	統合テスト	テスト対象: UI
+src/components/uiHardening.test.tsx	412	yes	11	テスト	統合テスト	テスト対象: UI
+src/components/uiHardeningRegression.test.tsx	402	yes	8	テスト	統合テスト	テスト対象: UI
+src/components/unit2MediaAndSearchFixes.test.tsx	198	yes	6	テスト	統合テスト	テスト対象: UI
+src/components/unit2ModalA11yFixes.test.tsx	235	yes	8	テスト	統合テスト	テスト対象: UI
+src/components/unit2ModalAsyncAndQuota.test.tsx	371	yes	7	テスト	統合テスト	テスト対象: UI
+src/components/unit4LifecycleAndA11yFixes.test.tsx	283	yes	8	テスト	統合テスト	テスト対象: UI
+src/components/unit4UiDataAndThemeFixes.test.tsx	598	yes	7	テスト	統合テスト	テスト対象: UI
+src/components/viewErrorBoundary.test.tsx	258	yes	7	テスト	統合テスト	テスト対象: UI
+src/contexts/FreshnessContext.tsx	258	no	0	UI	UI	
+src/data/indices.ts	297	no	0	データ層	データ層	フロント静的マスタ/定数データ
+src/data/macroSchedule.ts	178	no	0	データ層	データ層	フロント静的マスタ/定数データ
+src/data/marketConstants.ts	227	no	0	データ層	データ層	フロント静的マスタ/定数データ
+src/data/popularStocks.ts	69	no	0	データ層	データ層	フロント静的マスタ/定数データ
+src/data/popularStocksData.ts	103	no	0	データ層	データ層	フロント静的マスタ/定数データ
+src/data/stockUniverse.ts	4805	no	0	データ層	データ層	フロント静的マスタ/定数データ
+src/hooks/hookEnablement.test.tsx	72	yes	4	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/round2BenchmarkSessionCache.test.tsx	154	yes	2	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/round2UseSimulationRequestIdentity.test.tsx	429	yes	4	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useAuth.requestIdentity.test.tsx	230	yes	4	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useAuth.ts	232	no	0	UI	UI	
+src/hooks/useAuthLogoutRelease.test.tsx	116	yes	3	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useBenchmark.test.ts	56	yes	3	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useBenchmark.ts	334	no	0	UI	UI	
+src/hooks/useBenchmarkBodyParsing.test.tsx	106	yes	4	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useBenchmarkSymbolMismatch.test.tsx	76	yes	2	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useCalculation.test.ts	136	yes	10	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useCalculation.ts	455	no	0	UI	UI	
+src/hooks/useCalculationCache.test.ts	75	yes	5	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useCalculationCoverage.test.tsx	128	yes	3	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useCalculationForceCache.test.tsx	70	yes	1	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useCalculationTimeout.test.tsx	76	yes	1	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useIndices.conditionalRequest.test.tsx	269	yes	6	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useIndices.networkFallback.test.tsx	230	yes	11	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useIndices.ownerPersist.test.tsx	130	yes	4	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useIndices.strictMode.test.tsx	40	yes	1	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useIndices.test.ts	102	yes	15	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useIndices.ts	746	no	0	UI	UI	
+src/hooks/useIndicesMutationTimeout.test.tsx	194	yes	3	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useLockoutCountdown.test.tsx	154	yes	6	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useLockoutCountdown.ts	97	no	0	UI	UI	
+src/hooks/useModalFocus.scrollLock.test.ts	52	yes	4	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useModalFocus.test.tsx	207	yes	7	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useModalFocus.ts	310	no	0	UI	UI	
+src/hooks/useSimulation.benchmarkDemo.test.ts	92	yes	4	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useSimulation.demoData.test.ts	134	yes	6	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useSimulation.effectGuard.test.ts	39	yes	4	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useSimulation.loadingOwnership.test.tsx	228	yes	2	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useSimulation.loopGuard.test.tsx	340	yes	5	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useSimulation.syncBatches.test.ts	38	yes	4	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useSimulation.test.ts	99	yes	5	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useSimulation.ts	1034	no	0	UI	UI	
+src/hooks/useSimulationUnit3Fixes.test.tsx	142	yes	4	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useSimulationWarningsIdentity.test.tsx	90	yes	1	テスト	統合テスト	テスト対象: UI/状態フック
+src/hooks/useTurnstileConfig.ts	80	no	0	UI	UI	
+src/index.css	8991	no	0	UI	UI	
+src/lib/__fixtures__/macroCalendarProvider.json	134	no	0	テスト	統合テスト	フィクスチャ
+src/lib/addStockFeedback.test.ts	73	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/addStockFeedback.ts	40	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/adminLockoutAtomicity.test.ts	169	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/adminLoginSecurity.test.ts	585	yes	18	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/adminSecondFactorGating.test.ts	357	yes	14	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/adminSecurityAndFeatures.test.ts	178	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/analytics.test.ts	528	yes	24	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/analytics.ts	433	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/apiBoundaryContract.test.ts	394	yes	15	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/apiBoundaryHardening.test.ts	303	yes	14	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/apiContract.test.ts	681	yes	59	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/apiContract.ts	887	no	0	API境界	API境界	FE-BE契約・URL/エラー形式
+src/lib/applyMigrations.test.ts	403	yes	19	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/auditFixesVerification.test.ts	513	yes	12	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/auth.ts	805	no	0	セキュリティ	セキュリティ	認証クライアント/オーナー識別
+src/lib/authFailureClassification.test.ts	783	yes	16	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/authNetworkMessage.test.ts	42	yes	2	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/authRequestTimeout.test.ts	72	yes	3	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/authSessionValidation.test.ts	81	yes	3	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/authStorage.test.ts	222	yes	12	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/autonomousGoalFixes.test.ts	434	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/basketSanitization.test.ts	457	yes	15	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/batch1BackendEnhancements.test.ts	394	yes	14	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/batch2FixesComprehensiveVerification.test.ts	895	yes	25	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/batch3FixesComprehensiveVerification.test.ts	141	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/cacheHeadersAndFallback.test.ts	112	yes	6	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/calendarEnhancedFeatures.test.ts	256	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/calendarEnhancements.test.ts	338	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/calendarEventBoundary.test.tsx	177	yes	6	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/calendarJstBoundary.test.ts	37	yes	1	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/chartData.test.ts	240	yes	16	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/chartData.ts	162	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/chartModalResponsive.test.ts	124	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/codeReviewComprehensiveFixes.test.ts	321	yes	14	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/codeReviewCurrentRoundFixes.test.ts	423	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/codeReviewFixes.test.ts	208	yes	17	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/codeReviewGoalFulfillment.test.ts	263	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/codeReviewGoalResolution.test.ts	286	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/codeReviewSystemHardening.test.ts	205	yes	6	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/collapsibleSidebar.test.ts	133	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveAudit.test.ts	576	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveAuditFixes.test.ts	166	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveAuditSessionVerification.test.ts	228	yes	15	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewAuditFulfillment.test.ts	283	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewBehavior.test.tsx	201	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewFinalAuditResolution.test.ts	365	yes	21	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewFinalFixes.test.ts	309	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewFinalFixesPass.test.ts	213	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewFinalFixesRound.test.ts	163	yes	13	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewFixesFinal.test.ts	303	yes	12	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewGoalVerification.test.ts	486	yes	21	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewResolution.test.ts	257	yes	17	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewResolutionBatch.test.ts	294	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewResolutionFinalPass.test.ts	200	yes	13	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewResolutionRound2.test.ts	267	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewResolutionRound3.test.ts	89	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewResolutionRound4.test.ts	228	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveCodeReviewResolutionRound5.test.ts	225	yes	18	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalAudit.test.ts	118	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalAuditFixes.test.ts	138	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalAuditFixes2.test.ts	188	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalAuditFixes3.test.ts	124	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalAuditResolution.test.ts	156	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalAuditResolutionRound3.test.ts	331	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewAudit.test.ts	219	yes	18	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewExhaustiveVerification.test.ts	369	yes	21	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewFinalAuditPass.test.ts	148	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewFinalAuditPass3.test.ts	182	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewFinalAuditPass4.test.ts	245	yes	12	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewFinalAuditResolution.test.ts	273	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewFinalAuditResolutionPass.test.ts	110	yes	6	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewFinalPass.test.ts	176	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewFinalResolutionPass.test.ts	142	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewFixes.test.ts	352	yes	6	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewFixesVerification.test.ts	163	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewFulfillmentFinal.test.ts	179	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewFulfillmentRound4.test.ts	103	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewUnit1And2Fixes.test.ts	327	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewUnit3Fixes.test.ts	267	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewVerification2.test.ts	178	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalCodeReviewVerificationFinalCycle.test.ts	257	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalExhaustiveVerification.test.ts	111	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalFinalReview.test.ts	160	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalFinalReviewAudit.test.ts	209	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalFinalReviewCycle.test.ts	471	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalFinalVerificationRound.test.ts	213	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalRemediation.test.ts	253	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalResolution.test.ts	586	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalReviewCycleResolution.test.ts	252	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalReviewRemediation.test.ts	146	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveGoalReviewTests.test.ts	181	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveProjectReviewFixes.test.ts	334	yes	16	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveProjectReviewGoalTests.test.ts	188	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveQualityAudit.test.ts	192	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveReviewCurrentRound.test.ts	92	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveReviewExhaustiveVerificationPass.test.ts	120	yes	6	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveReviewFixes.test.ts	797	yes	20	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveReviewGoal.test.ts	205	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveReviewGoalFulfillment.test.ts	334	yes	12	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveReviewResolution.test.ts	199	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveReviewRound3.test.ts	95	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/comprehensiveZeroToneAndEdgeFixes.test.tsx	179	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/cssVariableCompleteness.test.ts	50	yes	2	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/csv.test.ts	116	yes	19	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/csv.ts	138	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/currency.test.ts	160	yes	12	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/currency.ts	244	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/customIndexHeaderEnhancements.test.ts	121	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/dataAccuracyAndMockElimination.test.ts	372	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/dataIntegrityHardening.test.ts	207	yes	13	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/dataLayerIntegrity.test.ts	778	yes	19	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/demoDataAndCalendarResilience.test.ts	223	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/developerProfileNavigation.test.ts	84	yes	12	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/downloadFile.test.ts	81	yes	2	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/downloadFile.ts	24	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/downloadFileName.test.ts	112	yes	16	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/downloadFileName.ts	88	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/dynamicStockSectorAndMarket.test.ts	140	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/ensurePasswordTableConcurrency.test.ts	160	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/envConfig.test.ts	173	yes	12	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/envConfig.ts	196	no	0	共通・設定	共通・設定	環境設定/ロガー
+src/lib/eventCalendar.test.ts	42	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/eventCalendar.ts	47	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/financialHighlightsDividendAccuracy.test.ts	138	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/freshDeployment.test.ts	237	yes	3	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/generalUserAdminLoginPrevention.test.ts	453	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/generateSecurePassword.test.ts	98	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/goal20261119WorkerReview.test.ts	546	yes	20	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/goalComprehensiveCodeReviewFinalAudit.test.ts	222	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/goalComprehensiveCodeReviewFinalAuditPass2.test.ts	375	yes	14	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/goalComprehensiveCodeReviewVerification.test.ts	404	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/goalPlatformIntegrationAndA11y.test.ts	146	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/goalReviewFixes.test.ts	395	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/goalRoundReviewFixes.test.ts	271	yes	16	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/headerFooterLayoutBalance.test.ts	75	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/indexCoverage.test.ts	191	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/indexCreatorPreservation.test.ts	674	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/indexEngine.test.ts	492	yes	29	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/indexEngine.ts	581	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/indexEtfProxySupport.test.ts	113	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/indexSerialization.test.ts	226	yes	12	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/indexSerialization.ts	649	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/informationAccuracyEnhancements.test.ts	294	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/infrastructureContracts.test.ts	107	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/integration.test.ts	233	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/keyboardTarget.test.ts	55	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/keyboardTarget.ts	29	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/liveMarketAndStockData.test.ts	564	yes	24	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/localDevConfig.test.ts	40	yes	3	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/logger.test.ts	190	yes	14	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/logger.ts	247	no	0	共通・設定	共通・設定	環境設定/ロガー
+src/lib/loginTurnstileSecretCodeJapanese.test.ts	810	yes	20	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/macroCalendarAccuracy.test.ts	119	yes	6	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/macroCalendarLiveAccuracy.test.ts	141	yes	2	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/macroCalendarProviderContract.test.ts	224	yes	3	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/macroCalendarProviderModule.test.ts	172	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/macroScheduleOfficialDates.test.ts	146	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/macroValueProvenance.test.ts	244	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/marketCache.ts	114	no	0	データ層	データ層	FEデータ取得・キャッシュ・外部データ変換
+src/lib/marketConstants.test.ts	59	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/marketDataHardening.test.ts	342	yes	14	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/marketDataService.test.ts	222	yes	18	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/marketDataService.ts	3628	no	0	データ層	データ層	FEデータ取得・キャッシュ・外部データ変換
+src/lib/marketFormatter.ts	107	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/mediaQuery.test.ts	136	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/mediaQuery.ts	103	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/memoryCacheByteBudget.test.ts	142	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/memoryCacheLruOrder.test.ts	31	yes	1	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/memoryCacheTestBypass.test.ts	59	yes	3	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/mobileAndVisualEnhancements.test.ts	80	yes	12	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/mobileChromeFixes.test.ts	92	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/mobileOptimizationReview.test.ts	118	yes	16	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/mobileUiEnhancements.test.ts	120	yes	14	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/navigation.test.ts	196	yes	24	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/navigation.ts	225	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/newsProvenance.test.ts	329	yes	13	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/numericalAccuracyAndHardcodingAudit.test.ts	263	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/ownership.test.ts	194	yes	25	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/ownership.ts	306	no	0	セキュリティ	セキュリティ	認証クライアント/オーナー識別
+src/lib/pageReload.test.ts	192	yes	13	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/pageReload.ts	107	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/passwordResponseSecurity.test.ts	36	yes	3	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/perAccuracyAndDisclosureFixes.test.ts	326	yes	13	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/persistedPayloadValidation.test.ts	190	yes	14	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/persistenceHardening.test.ts	237	yes	16	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/phase1ReviewFixes.test.ts	196	yes	12	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/phase3ResidualFixes.test.ts	139	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/portfolioCsvValidation.test.ts	215	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/portfolioIdRepairBound.test.ts	57	yes	2	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/portfolioResponsive.test.ts	57	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/portfolioStorage.test.ts	419	yes	25	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/portfolioStorage.ts	836	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/priceSync.test.ts	35	yes	6	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/priceSync.ts	262	no	0	データ層	データ層	FEデータ取得・キャッシュ・外部データ変換
+src/lib/priceSyncTimeout.test.ts	53	yes	1	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/projectCodeReviewFulfillment.test.ts	145	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/projectReviewFixesRound.test.ts	244	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/quotaSavings.test.ts	786	yes	21	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/randomId.ts	33	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/regression.test.ts	256	yes	14	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/responsiveAndNavigationEnhancements.test.ts	116	yes	14	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/responsiveDrawerStyle.test.ts	30	yes	3	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/review20261228Fixes.test.ts	247	yes	15	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/review2DataFixes.test.ts	274	yes	13	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/review2WorkerFixes.test.ts	389	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/reviewFindings.test.ts	236	yes	3	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/reviewFixes.test.ts	660	yes	16	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/reviewHardening.test.ts	193	yes	6	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/reviewLayer1Fixes.test.ts	69	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/reviewLayer2WorkerFixes.test.ts	84	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/reviewRegression.test.ts	464	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/reviewRoundFixes.test.ts	325	yes	22	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/round2AdminSessionGate.test.ts	177	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/round2AuthClient.test.ts	448	yes	22	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/round2ClientResilience.test.ts	89	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/round2IcsExport.test.ts	82	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/round2IndicesData.test.ts	107	yes	19	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/round2MacroCalendarDefaults.test.ts	56	yes	2	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/round2OwnerTokenLegacy.test.ts	292	yes	13	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/round2ReviewFixes.test.ts	236	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/schemaContract.test.ts	446	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/schemaSingleSource.test.ts	397	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/searchNormalizationEnhancements.test.ts	225	yes	16	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/searchNormalize.ts	23	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/securityAndAdmin.test.ts	1368	yes	27	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/securityW6Regression.test.ts	455	yes	13	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/seedIdempotence.test.ts	124	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/simulationBenchmarkWindow.test.ts	130	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/stockChartAndDrawerFixes.test.ts	102	yes	12	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/stockChartVolumeFix.test.ts	54	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/stockUniverseDecoupling.test.ts	66	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/stockUniverseInitialization.test.ts	42	yes	3	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/stockUniverseSearch.test.ts	248	yes	18	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/symbolNormalization.test.ts	52	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/syncCache.test.ts	219	yes	16	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/syncCache.ts	199	no	0	データ層	データ層	FEデータ取得・キャッシュ・外部データ変換
+src/lib/syncCacheFutureTimestamp.test.ts	49	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/syncCacheKey.test.ts	75	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/systemHardeningAndFallbackFixes.test.ts	184	yes	12	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/tabDataFreshnessEnhancement.test.ts	265	yes	14	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/technicalSignalAndCalendarAudit.test.ts	230	yes	13	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/theme.test.tsx	86	yes	3	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/theme.ts	209	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/timeframe.test.ts	120	yes	11	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/timeframe.ts	102	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/tradingView.ts	159	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/tradingViewLinkAccuracy.test.ts	117	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/tradingViewWidgetEnhancements.test.ts	114	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/treemap.test.ts	91	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/treemap.ts	161	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/tutorialAccessibility.test.ts	76	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/tutorialAccessibility.ts	120	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/tutorialIntegration.test.ts	108	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/tutorialStorage.test.ts	116	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/tutorialStorage.ts	125	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/uiEnhancementsReview.test.ts	70	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/uiResilienceAndA11yImprovements.test.ts	195	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/uiUxEnhancements.test.ts	101	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/userRequestedCalendarAndFinancialsFixes.test.ts	235	yes	6	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/userRequestedEnhancements.test.ts	135	yes	8	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/userRequestedThreeIssuesFixes.test.ts	334	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/weights.test.ts	58	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/weights.ts	137	no	0	業務ロジック	業務ロジック	ドメイン/計算/整形/永続化
+src/lib/weightsEnhancement.test.ts	55	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/workerApi.test.ts	1387	yes	51	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/workerAuthAvailability.test.ts	272	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/workerBugs.test.ts	642	yes	13	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/workerCorsEnvScope.test.ts	95	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/workerEntryExportContract.test.ts	59	yes	6	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/workerErrorMessages.test.ts	167	yes	3	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/workerHardeningRegression.test.ts	368	yes	6	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/workerHttpContract.test.ts	181	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/workerResilienceImprovements.test.ts	318	yes	10	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/workerResponseRelease.test.ts	55	yes	4	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/workerScheduled.test.ts	133	yes	5	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/workerSecurityRegression.test.ts	525	yes	9	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/workerUnit2Fixes.test.ts	347	yes	7	テスト	統合テスト	テスト対象: 業務ロジック/データ/API/セキュリティ横断
+src/lib/yahooSymbol.ts	42	no	0	データ層	データ層	FEデータ取得・キャッシュ・外部データ変換
+src/main.tsx	63	no	0	UI	UI	
+src/styles/tokens.css	361	no	0	UI	UI	
+src/test-helpers/env.ts	63	no	0	テスト	統合テスト	テスト基盤
+src/test-helpers/networkFailure.ts	62	no	0	テスト	統合テスト	テスト基盤
+src/test-helpers/quote.ts	42	no	0	テスト	統合テスト	テスト基盤
+src/test-helpers/setup.ts	47	no	0	テスト	統合テスト	テスト基盤
+src/test-helpers/sqliteD1.ts	364	no	0	テスト	統合テスト	テスト基盤
+src/types/index.ts	103	no	0	共通・設定	共通・設定	型定義
+src/vite-env.d.ts	1	no	0	共通・設定	共通・設定	型定義
+tsconfig.app.json	30	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+tsconfig.json	7	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+tsconfig.test.json	32	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+tsconfig.worker.json	36	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+vite.config.ts	109	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+worker-configuration.d.ts	15322	no	0	共通・設定	共通・設定	ルート設定/マニフェスト
+worker/index.ts	17	no	0	API境界	API境界	Workerルート/SQL/認証/キャッシュ混在
+worker/integration/adminAccountsCrud.test.ts	455	yes	10	テスト	統合テスト	テスト対象: API境界/Worker統合
+worker/integration/apiEnvelopeContract.test.ts	448	yes	19	テスト	統合テスト	テスト対象: API境界/Worker統合
+worker/integration/authLockoutAndSessions.test.ts	471	yes	15	テスト	統合テスト	テスト対象: API境界/Worker統合
+worker/integration/calculateRoundingAndCache.test.ts	467	yes	11	テスト	統合テスト	テスト対象: API境界/Worker統合
+worker/integration/indicesLifecycle.test.ts	661	yes	16	テスト	統合テスト	テスト対象: API境界/Worker統合
+worker/integration/syncQuotaTimezone.test.ts	299	yes	6	テスト	統合テスト	テスト対象: API境界/Worker統合
+worker/internal-impl.ts	10407	no	0	API境界	API境界	Workerルート/SQL/認証/キャッシュ混在
+worker/internal.ts	189	no	0	API境界	API境界	Workerルート/SQL/認証/キャッシュ混在
+worker/macroCalendarProvider.ts	123	no	0	API境界	API境界	外部プロバイダ連携
+worker/schemaSteps.generated.ts	227	no	0	データ層	データ層	スキーマ/シード/生成済みDDL
+wrangler.jsonc	56	no	0	共通・設定	共通・設定	ルート設定/マニフェスト

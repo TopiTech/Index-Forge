@@ -100,6 +100,13 @@ describe("Currency Utilities (Enhanced & Hardened)", () => {
       expect(formatStockPrice(229.28, "NVDA", { showUnit: true })).toBe("229.28 ドル");
     });
 
+    it("treats market keys case-insensitively and tolerates surrounding whitespace", () => {
+      expect(detectStockCurrency("ANY", " us ")).toBe("USD");
+      expect(detectStockCurrency("ANY", "prime")).toBe("JPY");
+      expect(formatStockPrice(229, "NVDA", { market: " us " })).toBe("$229.00");
+      expect(formatStockPrice(1.0845, "EURUSD=X", { market: " fx " })).toBe("$1.0845");
+    });
+
     it("handles zero, negative, or invalid prices safely", () => {
       expect(formatStockPrice(0, "7203")).toBe("---");
       expect(formatStockPrice(-10, "NVDA")).toBe("---");
@@ -126,6 +133,15 @@ describe("Currency Utilities (Enhanced & Hardened)", () => {
       expect(formatUsdWithJpyEstimate(229.28, 155)).toBe("$229.28 (約35,538円)");
       expect(formatUsdWithJpyEstimate(100, 150)).toBe("$100.00 (約15,000円)");
       expect(formatUsdWithJpyEstimate(null)).toBe("---");
+    });
+
+    it("omits the estimate rather than rendering Infinity when the product overflows", () => {
+      const out = formatUsdWithJpyEstimate(Number.MAX_VALUE, 155);
+      expect(out.startsWith("$")).toBe(true);
+      expect(out).not.toContain("円");
+      expect(out).not.toContain("Infinity");
+      expect(out).not.toContain("∞");
+      expect(formatUsdWithJpyEstimate(100, Number.POSITIVE_INFINITY)).toBe("$100.00 (約15,500円)");
     });
   });
 

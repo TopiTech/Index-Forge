@@ -53,6 +53,7 @@ export default defineConfig(({ command }) => {
               if (id.includes("framer-motion")) return "motion";
               if (id.includes("lucide-react")) return "lucide";
             }
+            return undefined;
           },
         },
       },

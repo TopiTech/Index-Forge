@@ -513,6 +513,16 @@ describe("analytics library", () => {
       expect(roundSafe(-Infinity, 2, 0)).toBe(0);
       expect(roundSafe(100, 0)).toBe(100);
     });
+
+    it("clamps out-of-range or non-finite decimals instead of throwing RangeError", () => {
+      expect(() => roundSafe(1.2345, 101)).not.toThrow();
+      expect(roundSafe(1.2345, 101)).toBe(1.2345);
+      expect(roundSafe(1.2345, -3)).toBe(1);
+      expect(roundSafe(1.5, 2.9)).toBe(1.5);
+      expect(roundSafe(1.6, Number.NaN)).toBe(2);
+      expect(roundSafe(1.6, Number.POSITIVE_INFINITY)).toBe(2);
+      expect(roundSafe(Number.MAX_VALUE, 2)).toBe(Number.MAX_VALUE);
+    });
   });
 });
 

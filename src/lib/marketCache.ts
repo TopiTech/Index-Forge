@@ -82,6 +82,12 @@ export function isPriceCacheFresh(nowSec: number, lastSyncedSec: number): boolea
   if (nowSec < lastSyncedSec) return lastSyncedSec - nowSec <= MAX_CACHE_CLOCK_SKEW_SECONDS;
 
   const syncDate = new Date(lastSyncedSec * 1000);
+  const nowDate = new Date(nowSec * 1000);
+  // Timestamps beyond the Date range produce an Invalid Date; every comparison
+  // below is then false and the cache would look fresh forever.
+  if (!Number.isFinite(syncDate.getTime()) || !Number.isFinite(nowDate.getTime())) {
+    return false;
+  }
   if (nowSec - lastSyncedSec >= getMarketAwareCacheDuration(syncDate)) {
     return false;
   }
